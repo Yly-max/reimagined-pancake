@@ -6,7 +6,7 @@ import cv2
 
 pygame.init()
 
-# ===== 窗口 / 棋盘（向上加高，顶部留 HUD 区）=====
+# ===== 窗口 / 棋盘 =====
 BOARD_WIDTH = 400
 BOARD_HEIGHT = 400
 EXTRA_PANEL_W = 300
@@ -18,33 +18,53 @@ GRID_SIZE = 8
 TILE_SIZE = 42
 MARGIN = 4
 
-# ===== BOSS 配置（难度下调）=====
 BOSS_W = 80
 BOSS_H = 80
 BOSS_AREA_LEFT = 430
 BOSS_AREA_RIGHT = 620
 BOSS_AREA_TOP = HUD_HEIGHT + 80
 BOSS_AREA_BOTTOM = HUD_HEIGHT + 300
-BOSS_SPEED = 55.0          # 原 90，明显放慢
 
 HP_BAR_W = 90
 HP_BAR_H = 10
-HP_MAX = 100
-
-PHASE2_HP = 66
-PHASE3_HP = 33
-BLOCKER_SPAWN_INTERVAL = 6.0   # 原 4，障碍出得更慢
-BLOCKER_HITS_TO_BREAK = 3
 
 BULLET_SPEED = 7
 BULLET_RADIUS = 6
 TRAIL_LENGTH = 5
-BULLET_DAMAGE = 3              # 原 2，命中扣 3 血
+BULLET_DAMAGE = 3
 
-# ===== 倒计时 =====
-COUNTDOWN_SECONDS = 60
+AD_SECONDS = 14
 
-# ===== 颜色 =====
+# ===== 炸弹参数 =====
+BOMB_TYPE = 4          # 第五种方块：炸弹
+BOMB_CHANCE = 0.10     # 新方块生成时成为炸弹的概率
+MAX_BOMBS = 3          # 场上同时存在的炸弹上限
+BOMB_BULLET_COLOR = (255, 140, 40)
+
+# ===== 20 关难度递进 =====
+LEVELS = [
+    dict(hp=60,  speed=40, dash_mult=1.6, dash_cd=(6.0, 9.0), dodge_r=90,  dodge_f=60,  dash_t=0.40, block_int=8.0, time=100, shuffle=1),
+    dict(hp=70,  speed=45, dash_mult=1.7, dash_cd=(5.5, 8.5), dodge_r=95,  dodge_f=70,  dash_t=0.42, block_int=8.0, time=100, shuffle=2),
+    dict(hp=80,  speed=50, dash_mult=1.7, dash_cd=(5.0, 8.0), dodge_r=100, dodge_f=80,  dash_t=0.42, block_int=7.5, time=100, shuffle=3),
+    dict(hp=90,  speed=55, dash_mult=1.8, dash_cd=(5.0, 7.5), dodge_r=105, dodge_f=85,  dash_t=0.44, block_int=7.5, time=100, shuffle=4),
+    dict(hp=100, speed=60, dash_mult=1.8, dash_cd=(4.5, 7.0), dodge_r=110, dodge_f=90,  dash_t=0.45, block_int=7.0, time=100, shuffle=5),
+    dict(hp=110, speed=65, dash_mult=1.9, dash_cd=(4.5, 6.5), dodge_r=115, dodge_f=95,  dash_t=0.45, block_int=7.0, time=100, shuffle=6),
+    dict(hp=120, speed=70, dash_mult=1.9, dash_cd=(4.0, 6.0), dodge_r=120, dodge_f=100, dash_t=0.46, block_int=6.5, time=100, shuffle=7),
+    dict(hp=130, speed=75, dash_mult=2.0, dash_cd=(4.0, 6.0), dodge_r=125, dodge_f=105, dash_t=0.46, block_int=6.5, time=100, shuffle=8),
+    dict(hp=140, speed=80, dash_mult=2.0, dash_cd=(3.5, 5.5), dodge_r=130, dodge_f=110, dash_t=0.48, block_int=6.0, time=100, shuffle=9),
+    dict(hp=150, speed=85, dash_mult=2.1, dash_cd=(3.5, 5.5), dodge_r=135, dodge_f=115, dash_t=0.48, block_int=6.0, time=100, shuffle=10),
+    dict(hp=160, speed=90, dash_mult=2.1, dash_cd=(3.0, 5.0), dodge_r=140, dodge_f=120, dash_t=0.50, block_int=5.5, time=100, shuffle=10),
+    dict(hp=170, speed=95, dash_mult=2.2, dash_cd=(3.0, 5.0), dodge_r=145, dodge_f=125, dash_t=0.50, block_int=5.5, time=100, shuffle=10),
+    dict(hp=180, speed=100, dash_mult=2.2, dash_cd=(2.8, 4.5), dodge_r=150, dodge_f=130, dash_t=0.52, block_int=5.0, time=100, shuffle=10),
+    dict(hp=190, speed=105, dash_mult=2.3, dash_cd=(2.8, 4.5), dodge_r=155, dodge_f=135, dash_t=0.52, block_int=5.0, time=100, shuffle=10),
+    dict(hp=200, speed=110, dash_mult=2.3, dash_cd=(2.5, 4.0), dodge_r=160, dodge_f=140, dash_t=0.54, block_int=4.5, time=100, shuffle=10),
+    dict(hp=210, speed=115, dash_mult=2.4, dash_cd=(2.5, 4.0), dodge_r=165, dodge_f=145, dash_t=0.54, block_int=4.5, time=100, shuffle=10),
+    dict(hp=220, speed=120, dash_mult=2.4, dash_cd=(2.2, 3.8), dodge_r=170, dodge_f=150, dash_t=0.55, block_int=4.0, time=100, shuffle=10),
+    dict(hp=230, speed=125, dash_mult=2.5, dash_cd=(2.2, 3.8), dodge_r=175, dodge_f=155, dash_t=0.55, block_int=4.0, time=100, shuffle=10),
+    dict(hp=240, speed=130, dash_mult=2.5, dash_cd=(2.0, 3.5), dodge_r=180, dodge_f=160, dash_t=0.56, block_int=3.5, time=100, shuffle=10),
+    dict(hp=260, speed=110, dash_mult=2.2, dash_cd=(2.5, 4.0), dodge_r=160, dodge_f=140, dash_t=0.50, block_int=4.0, time=120, shuffle=10),
+]
+
 COLOR_BG = (15, 15, 25)
 COLOR_PANEL = (50, 50, 55)
 COLOR_GRID_BG = (40, 40, 60)
@@ -60,14 +80,11 @@ COLOR_BLOCKER = (90, 90, 100)
 COLOR_BLOCKER_FLASH = (230, 230, 230)
 COLOR_BTN = (80, 130, 200)
 COLOR_BTN_HOVER = (110, 160, 230)
+COLOR_BTN_DISABLED = (70, 70, 80)
 COLOR_HUD = (30, 30, 45)
+COLOR_MENU_BG = (20, 20, 35)
 
-BULLET_COLORS = [
-    (255, 60, 60),
-    (255, 220, 40),
-    (70, 200, 90),
-    (40, 80, 220)
-]
+BULLET_COLORS = [(255, 60, 60), (255, 220, 40), (70, 200, 90), (40, 80, 220)]
 
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 pygame.display.set_caption("Match-3")
@@ -78,19 +95,33 @@ PIC_FOLDER = os.path.join(BASE_DIR, "..", "pic")
 img_list = []
 for i in range(4):
     img_path = os.path.join(PIC_FOLDER, f"{i}.png")
-    raw_img = pygame.image.load(img_path).convert_alpha()
-    scaled_img = pygame.transform.scale(raw_img, (TILE_SIZE, TILE_SIZE))
-    img_list.append(scaled_img)
+    try:
+        raw_img = pygame.image.load(img_path).convert_alpha()
+        img_list.append(pygame.transform.scale(raw_img, (TILE_SIZE, TILE_SIZE)))
+    except Exception as e:
+        print(f"fruit {i} load failed:", e)
+        placeholder = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
+        placeholder.fill(BULLET_COLORS[i])
+        img_list.append(placeholder)
+
+# 炸弹贴图 5.png
+try:
+    bomb_raw = pygame.image.load(os.path.join(PIC_FOLDER, "5.png")).convert_alpha()
+    bomb_img = pygame.transform.scale(bomb_raw, (TILE_SIZE, TILE_SIZE))
+except Exception as e:
+    print("bomb image load failed:", e)
+    bomb_img = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
+    pygame.draw.circle(bomb_img, (40, 40, 40), (TILE_SIZE // 2, TILE_SIZE // 2), TILE_SIZE // 2 - 2)
+    pygame.draw.circle(bomb_img, BOMB_BULLET_COLOR, (TILE_SIZE // 2, TILE_SIZE // 3), 5)
 
 boss_img = None
 try:
-    boss_path = os.path.join(PIC_FOLDER, "4.png")
-    boss_raw = pygame.image.load(boss_path).convert_alpha()
+    boss_raw = pygame.image.load(os.path.join(PIC_FOLDER, "4.png")).convert_alpha()
     boss_img = pygame.transform.scale(boss_raw, (BOSS_W, BOSS_H))
 except Exception as e:
     print("Boss image load failed:", e)
 
-VIDEO_PATH = r"D:\vs code\备份for_new_python\v1\new_python\video\1.mp4"
+VIDEO_PATH = r"D:\vs code\备份for_new_python\v1\new_python\video\1_720p.mp4"
 
 
 class Bullet:
@@ -120,16 +151,19 @@ class Bullet:
         pygame.draw.circle(surf, self.color, (int(self.x), int(self.y)), BULLET_RADIUS)
 
 
+BLOCKER_HITS_TO_BREAK = 3
+
+
 class Tile:
     def __init__(self, type_id, row, col):
         self.type_id = type_id
+        self.is_bomb = (type_id == BOMB_TYPE)
         self.row = row
         self.col = col
         self.x, self.y = self.get_pixel_pos(row, col)
         self.target_x, self.target_y = self.get_pixel_pos(row, col)
         self.to_remove = False
         self.is_blocker = False
-
         self.scale = 1.0
         self.alpha = 255
         self.move_duration = 0.2
@@ -139,24 +173,24 @@ class Tile:
         self.spawn_duration = 0.22
         self.spawn_t = 1.0
         self.spawn_start_y = 0
+        self.flash_frame = 0
 
     @staticmethod
     def get_pixel_pos(row, col):
-        actual_grid_w = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
-        actual_grid_h = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
-        grid_start_x = (BOARD_WIDTH - actual_grid_w) // 2
-        grid_start_y = HUD_HEIGHT + (BOARD_HEIGHT - actual_grid_h) // 2
-        x = grid_start_x + col * (TILE_SIZE + MARGIN)
-        y = grid_start_y + row * (TILE_SIZE + MARGIN)
-        return x, y
+        aw = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
+        ah = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
+        gx = (BOARD_WIDTH - aw) // 2
+        gy = HUD_HEIGHT + (BOARD_HEIGHT - ah) // 2
+        return gx + col * (TILE_SIZE + MARGIN), gy + row * (TILE_SIZE + MARGIN)
 
     def start_move(self, row, col):
-        self.row = row
-        self.col = col
+        self.row, self.col = row, col
         self.target_x, self.target_y = self.get_pixel_pos(row, col)
         self.move_t = 0.0
 
     def start_remove(self):
+        if self.to_remove:
+            return
         self.to_remove = True
         self.remove_t = 0.0
 
@@ -168,26 +202,17 @@ class Tile:
     def update(self, dt):
         if self.move_t < 1.0:
             self.move_t += dt / self.move_duration
-            if self.move_t > 1.0:
-                self.move_t = 1.0
-            t = self.move_t
-            ease = 1 - pow(1 - t, 3)
+            self.move_t = min(1.0, self.move_t)
+            ease = 1 - pow(1 - self.move_t, 3)
             self.x += (self.target_x - self.x) * ease
             self.y += (self.target_y - self.y) * ease
-
         if self.to_remove and self.remove_t < 1.0:
-            self.remove_t += dt / self.remove_duration
-            if self.remove_t > 1.0:
-                self.remove_t = 1.0
+            self.remove_t = min(1.0, self.remove_t + dt / self.remove_duration)
             self.scale = 1.0 - self.remove_t
             self.alpha = int(255 * (1 - self.remove_t))
-
         if self.spawn_t < 1.0:
-            self.spawn_t += dt / self.spawn_duration
-            if self.spawn_t > 1.0:
-                self.spawn_t = 1.0
-            t = self.spawn_t
-            ease = 1 - pow(1 - t, 3)
+            self.spawn_t = min(1.0, self.spawn_t + dt / self.spawn_duration)
+            ease = 1 - pow(1 - self.spawn_t, 3)
             self.y = self.spawn_start_y + (self.target_y - self.spawn_start_y) * ease
 
     def is_animating(self):
@@ -196,48 +221,41 @@ class Tile:
     def draw(self, surface, selected=False):
         if self.is_blocker:
             color = COLOR_BLOCKER_FLASH if self.flash_frame > 0 else COLOR_BLOCKER
-            rect = pygame.Rect(int(self.x), int(self.y), TILE_SIZE, TILE_SIZE)
-            pygame.draw.rect(surface, color, rect, border_radius=8)
+            pygame.draw.rect(surface, color, (int(self.x), int(self.y), TILE_SIZE, TILE_SIZE), border_radius=8)
             for i in range(BLOCKER_HITS_TO_BREAK):
-                dot_x = int(self.x + TILE_SIZE / 2 - (BLOCKER_HITS_TO_BREAK - 1) * 6 + i * 12)
-                dot_y = int(self.y + TILE_SIZE / 2)
+                dx = int(self.x + TILE_SIZE / 2 - (BLOCKER_HITS_TO_BREAK - 1) * 6 + i * 12)
                 c = COLOR_HIGHLIGHT if i < (BLOCKER_HITS_TO_BREAK - self.hits_left) else (60, 60, 70)
-                pygame.draw.circle(surface, c, (dot_x, dot_y), 4)
+                pygame.draw.circle(surface, c, (dx, int(self.y + TILE_SIZE / 2)), 4)
             if self.flash_frame > 0:
                 self.flash_frame -= 1
             return
 
-        base_img = img_list[self.type_id]
+        base_img = bomb_img if self.is_bomb else img_list[self.type_id]
         scale_mult = self.scale
         offset_y = 0
-
         if selected:
             scale_mult = self.scale * 1.08
             offset_y = -4
-
         scaled_size = max(1, int(TILE_SIZE * scale_mult))
         scaled_img = pygame.transform.scale(base_img, (scaled_size, scaled_size))
         scaled_img.set_alpha(self.alpha)
-
         draw_x = int(self.x + (TILE_SIZE - scaled_size) / 2)
         draw_y = int(self.y + (TILE_SIZE - scaled_size) / 2) + offset_y
-
+        if self.is_bomb:
+            pygame.draw.rect(surface, BOMB_BULLET_COLOR,
+                             (int(self.x), int(self.y), TILE_SIZE, TILE_SIZE), 2, border_radius=8)
         if selected:
-            border_rect = pygame.Rect(
-                int(self.x + 2),
-                int(self.y + 2 + offset_y),
-                TILE_SIZE - 4,
-                TILE_SIZE - 4
-            )
-            pygame.draw.rect(surface, (255, 255, 255), border_rect, 2, border_radius=10)
-
+            pygame.draw.rect(surface, (255, 255, 255),
+                             (int(self.x + 2), int(self.y + 2 + offset_y), TILE_SIZE - 4, TILE_SIZE - 4),
+                             2, border_radius=10)
         surface.blit(scaled_img, (draw_x, draw_y))
 
 
 class Blocker(Tile):
     def __init__(self, row, col):
-        super().__init__(type_id=-1, row=row, col=col)
+        super().__init__(-1, row, col)
         self.is_blocker = True
+        self.is_bomb = False
         self.hits_left = BLOCKER_HITS_TO_BREAK
         self.flash_frame = 0
 
@@ -249,38 +267,28 @@ class Blocker(Tile):
 
 
 class Boss:
-    def __init__(self):
+    def __init__(self, cfg):
         self.w = BOSS_W
         self.h = BOSS_H
+        self.cfg = cfg
         self.x = (BOSS_AREA_LEFT + BOSS_AREA_RIGHT) / 2 - self.w / 2
         self.y = (BOSS_AREA_TOP + BOSS_AREA_BOTTOM) / 2 - self.h / 2
-
-        self.hp_max = HP_MAX
-        self.hp_target = HP_MAX
-        self.hp_current = HP_MAX
+        self.hp_max = cfg["hp"]
+        self.hp_target = cfg["hp"]
+        self.hp_current = cfg["hp"]
         self.hp_ease_speed = 4.0
         self.flash_frame = 0
         self.blocker_timer = 0.0
-
-        # 平滑方向，不再每帧乱抖
         self.angle = random.uniform(0, math.pi * 2)
-        self.vx = math.cos(self.angle) * BOSS_SPEED
-        self.vy = math.sin(self.angle) * BOSS_SPEED
-
+        self.vx = math.cos(self.angle) * cfg["speed"]
+        self.vy = math.sin(self.angle) * cfg["speed"]
         self.retarget_timer = 0.0
         self.retarget_interval = random.uniform(1.8, 3.0)
-
-        self.dash_timer = random.uniform(4.5, 7.0)   # 冲刺冷却拉长，频率降低
+        cd_min, cd_max = cfg["dash_cd"]
+        self.dash_timer = random.uniform(cd_min, cd_max)
         self.dash_active = 0.0
         self.dash_vx = 0.0
         self.dash_vy = 0.0
-
-    def phase(self):
-        if self.hp_current > PHASE2_HP:
-            return 1
-        if self.hp_current > PHASE3_HP:
-            return 2
-        return 3
 
     def take_damage(self, dmg):
         self.hp_target = max(0, self.hp_target - dmg)
@@ -288,13 +296,8 @@ class Boss:
 
     def _base_speed(self):
         ratio = self.hp_current / self.hp_max
-        if ratio > 0.66:
-            mult = 1.0
-        elif ratio > 0.33:
-            mult = 1.15
-        else:
-            mult = 1.30
-        return BOSS_SPEED * mult
+        mult = 1.0 if ratio > 0.66 else (1.10 if ratio > 0.33 else 1.20)
+        return self.cfg["speed"] * mult
 
     def retarget(self):
         self.angle = random.uniform(0, math.pi * 2)
@@ -302,16 +305,16 @@ class Boss:
         self.retarget_timer = 0.0
 
     def start_dash(self, tx, ty):
-        dx = tx - self.x
-        dy = ty - self.y
+        dx, dy = tx - self.x, ty - self.y
         mag = math.hypot(dx, dy)
         if mag < 1:
             return
-        dash_speed = self._base_speed() * 1.9   # 冲刺速度 2.6 -> 1.9，更温柔
+        dash_speed = self._base_speed() * self.cfg["dash_mult"]
         self.dash_vx = dx / mag * dash_speed
         self.dash_vy = dy / mag * dash_speed
-        self.dash_active = 0.45
-        self.dash_timer = random.uniform(5.0, 8.0)
+        self.dash_active = self.cfg["dash_t"]
+        cd_min, cd_max = self.cfg["dash_cd"]
+        self.dash_timer = random.uniform(cd_min, cd_max)
 
     def update(self, dt, bullets):
         if self.dash_active > 0:
@@ -319,65 +322,46 @@ class Boss:
             self.x += self.dash_vx * dt
             self.y += self.dash_vy * dt
             self._clamp_to_area()
+            if self.flash_frame > 0:
+                self.flash_frame -= 1
             return
-
         self.dash_timer -= dt
         if self.dash_timer <= 0:
-            target = None
-            best = 1e9
+            target, best = None, 1e9
             for b in bullets:
                 d = math.hypot(b.x - self.x, b.y - self.y)
                 if d < best:
-                    best = d
-                    target = b
+                    best, target = d, b
             if target is not None and best < 360:
                 self.start_dash(target.x, target.y)
             else:
-                rx = random.uniform(BOSS_AREA_LEFT, BOSS_AREA_RIGHT - self.w)
-                ry = random.uniform(BOSS_AREA_TOP, BOSS_AREA_BOTTOM - self.h)
-                self.start_dash(rx, ry)
+                self.start_dash(random.uniform(BOSS_AREA_LEFT, BOSS_AREA_RIGHT - self.w),
+                                random.uniform(BOSS_AREA_TOP, BOSS_AREA_BOTTOM - self.h))
             return
-
         self.retarget_timer += dt
         if self.retarget_timer >= self.retarget_interval:
             self.retarget()
-
-        # 躲避：力度减小、距离缩短，不再激烈横跳
-        dodge_x, dodge_y = 0.0, 0.0
+        dodge_x = dodge_y = 0.0
         for b in bullets:
-            dx = self.x - b.x
-            dy = self.y - b.y
+            dx, dy = self.x - b.x, self.y - b.y
             d = math.hypot(dx, dy)
-            if d < 110 and d > 1:
-                force = (110 - d) / 110 * 90.0
+            if d < self.cfg["dodge_r"] and d > 1:
+                force = (self.cfg["dodge_r"] - d) / self.cfg["dodge_r"] * self.cfg["dodge_f"]
                 dodge_x += dx / d * force
                 dodge_y += dy / d * force
-
-        # 把躲避和转向合并成一个目标方向，做平滑插值，避免鬼畜
-        target_vx = math.cos(self.angle) * self._base_speed()
-        target_vy = math.sin(self.angle) * self._base_speed()
-        target_vx += dodge_x
-        target_vy += dodge_y
-
-        mag = math.hypot(target_vx, target_vy)
+        tvx = math.cos(self.angle) * self._base_speed() + dodge_x
+        tvy = math.sin(self.angle) * self._base_speed() + dodge_y
+        mag = math.hypot(tvx, tvy)
         if mag > 0.001:
-            target_vx /= mag
-            target_vy /= mag
-            target_vx *= self._base_speed()
-            target_vy *= self._base_speed()
-
-        # 平滑逼近目标速度（lerp），系数越小越柔
+            tvx = tvx / mag * self._base_speed()
+            tvy = tvy / mag * self._base_speed()
         blend = min(1.0, dt * 3.0)
-        self.vx += (target_vx - self.vx) * blend
-        self.vy += (target_vy - self.vy) * blend
-
+        self.vx += (tvx - self.vx) * blend
+        self.vy += (tvy - self.vy) * blend
         self.x += self.vx * dt
         self.y += self.vy * dt
         self._clamp_to_area(bounce=True)
-
-        diff = self.hp_target - self.hp_current
-        self.hp_current += diff * self.hp_ease_speed * dt
-
+        self.hp_current += (self.hp_target - self.hp_current) * self.hp_ease_speed * dt
         if self.flash_frame > 0:
             self.flash_frame -= 1
 
@@ -385,51 +369,41 @@ class Boss:
         if self.x <= BOSS_AREA_LEFT:
             self.x = BOSS_AREA_LEFT
             if bounce:
-                self.vx = abs(self.vx)
-                self.angle = math.atan2(self.vy, self.vx)
+                self.vx = abs(self.vx); self.angle = math.atan2(self.vy, self.vx)
         elif self.x + self.w >= BOSS_AREA_RIGHT:
             self.x = BOSS_AREA_RIGHT - self.w
             if bounce:
-                self.vx = -abs(self.vx)
-                self.angle = math.atan2(self.vy, self.vx)
-
+                self.vx = -abs(self.vx); self.angle = math.atan2(self.vy, self.vx)
         if self.y <= BOSS_AREA_TOP:
             self.y = BOSS_AREA_TOP
             if bounce:
-                self.vy = abs(self.vy)
-                self.angle = math.atan2(self.vy, self.vx)
+                self.vy = abs(self.vy); self.angle = math.atan2(self.vy, self.vx)
         elif self.y + self.h >= BOSS_AREA_BOTTOM:
             self.y = BOSS_AREA_BOTTOM - self.h
             if bounce:
-                self.vy = -abs(self.vy)
-                self.angle = math.atan2(self.vy, self.vx)
+                self.vy = -abs(self.vy); self.angle = math.atan2(self.vy, self.vx)
 
     def hp_bar_color(self):
-        ratio = self.hp_current / self.hp_max
-        if ratio > 0.5:
-            return COLOR_HP_GREEN
-        if ratio > 0.25:
-            return COLOR_HP_YELLOW
-        return COLOR_HP_RED
+        r = self.hp_current / self.hp_max
+        return COLOR_HP_GREEN if r > 0.5 else (COLOR_HP_YELLOW if r > 0.25 else COLOR_HP_RED)
 
     def draw(self, surf):
-        hp_bar_x = self.x - (HP_BAR_W - self.w) / 2
-        hp_bar_y = self.y - HP_BAR_H - 6
-        pygame.draw.rect(surf, COLOR_HP_BG, (hp_bar_x, hp_bar_y, HP_BAR_W, HP_BAR_H), border_radius=4)
-        fill_w = HP_BAR_W * (self.hp_current / self.hp_max)
-        if fill_w > 0:
-            pygame.draw.rect(surf, self.hp_bar_color(), (hp_bar_x, hp_bar_y, fill_w, HP_BAR_H), border_radius=4)
-
+        bx = self.x - (HP_BAR_W - self.w) / 2
+        by = self.y - HP_BAR_H - 6
+        pygame.draw.rect(surf, COLOR_HP_BG, (bx, by, HP_BAR_W, HP_BAR_H), border_radius=4)
+        fw = HP_BAR_W * (self.hp_current / self.hp_max)
+        if fw > 0:
+            pygame.draw.rect(surf, self.hp_bar_color(), (bx, by, fw, HP_BAR_H), border_radius=4)
         if boss_img is not None:
             if self.flash_frame > 0:
-                flash_surf = boss_img.copy()
-                flash_surf.fill((255, 255, 255, 130), special_flags=pygame.BLEND_RGBA_ADD)
-                surf.blit(flash_surf, (self.x, self.y))
+                fs = boss_img.copy()
+                fs.fill((255, 255, 255, 130), special_flags=pygame.BLEND_RGBA_ADD)
+                surf.blit(fs, (self.x, self.y))
             else:
                 surf.blit(boss_img, (self.x, self.y))
         else:
-            color = COLOR_BOSS_FLASH if self.flash_frame > 0 else COLOR_BOSS
-            pygame.draw.rect(surf, color, (self.x, self.y, self.w, self.h), border_radius=8)
+            pygame.draw.rect(surf, COLOR_BOSS_FLASH if self.flash_frame > 0 else COLOR_BOSS,
+                             (self.x, self.y, self.w, self.h), border_radius=8)
 
     def get_rect(self):
         return pygame.Rect(self.x, self.y, self.w, self.h)
@@ -440,217 +414,416 @@ class Match3Game:
         self.screen = screen
         self.clock = pygame.time.Clock()
         self.font_small = pygame.font.SysFont("Arial", 20, bold=True)
-        self.font_big = pygame.font.SysFont("Arial", 36, bold=True)
+        self.font_tiny = pygame.font.SysFont("Arial", 14, bold=True)
+        self.font_big = pygame.font.SysFont("Arial", 48, bold=True)
+        self.font_mid = pygame.font.SysFont("Arial", 26, bold=True)
 
+        self.unlocked = [True] + [False] * (len(LEVELS) - 1)
+        self.current_level = 0
         self.grid = [[None] * GRID_SIZE for _ in range(GRID_SIZE)]
         self.selected = None
         self.score = 0
         self.state = "IDLE"
         self.swap_pair = None
-        self.init_grid()
-        self.boss = Boss()
+        self.boss = None
         self.bullets = []
-
-        # 倒计时
-        self.time_left = COUNTDOWN_SECONDS
+        self.effects = []
+        self.time_left = 0
         self.time_accum = 0.0
         self.game_over = False
         self.win = False
 
+        self.shuffle_total = 1
+        self.shuffle_left = 1
+
         self.btn_size = 60
         self.btn_rect = pygame.Rect(700 + 30, HUD_HEIGHT + 30, self.btn_size, self.btn_size)
         self.btn_hover = False
+        self.revive_btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 110, SCREEN_HEIGHT - 130, 220, 56)
+        self.revive_hover = False
 
-        # 视频
-        self.cap = None
-        self.video_playing = False
-        self.video_fps = 30.0
-        self.video_frame_delay = 0.0
-        self.last_video_surf = None
+        self.win_overlay_y = -SCREEN_HEIGHT
+        self.win_overlay_speed = 1400
+        self.win_overlay_finished = False
+        self.win_text_alpha = 0
+        self.win_btn_alpha = 0
+        self.next_btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 130, SCREEN_HEIGHT // 2 + 90, 260, 64)
+        self.next_btn_hover = False
+
+        self.menu_state = "PLAY"
+        self.menu_hover = None
+        self.menu_buttons = []
+        self.level_rects = []
+        self.back_rect = pygame.Rect(0, 0, 240, 50)
+        self.start_level(0)
+
+    # ===== 新方块类型生成（含炸弹概率控制） =====
+    def count_board_bombs(self):
+        n = 0
+        for r in range(GRID_SIZE):
+            for c in range(GRID_SIZE):
+                t = self.grid[r][c]
+                if t is not None and t.is_bomb and not t.to_remove:
+                    n += 1
+        return n
+
+    def random_tile_type(self):
+        if self.count_board_bombs() < MAX_BOMBS and random.random() < BOMB_CHANCE:
+            return BOMB_TYPE
+        return random.randint(0, 3)
+
+    def start_level(self, idx):
+        self.current_level = idx
+        cfg = LEVELS[idx]
+        self.grid = [[None] * GRID_SIZE for _ in range(GRID_SIZE)]
+        self.selected = None
+        self.score = 0
+        self.state = "IDLE"
+        self.swap_pair = None
+        self.boss = Boss(cfg)
+        self.bullets = []
+        self.effects = []
+        self.time_left = cfg["time"]
+        self.time_accum = 0.0
+        self.game_over = False
+        self.win = False
+
+        self.shuffle_total = cfg["shuffle"]
+        self.shuffle_left = cfg["shuffle"]
+
+        self.win_overlay_y = -SCREEN_HEIGHT
+        self.win_overlay_finished = False
+        self.win_text_alpha = 0
+        self.win_btn_alpha = 0
+
+        self.init_grid()
+
+    def revive_after_ad(self):
+        cfg = LEVELS[self.current_level]
+        keep_hp = self.boss.hp_target
+        self.boss.hp_target = keep_hp
+        self.boss.hp_current = keep_hp
+        self.time_left = cfg["time"]
+        self.time_accum = 0.0
+        self.game_over = False
+        self.win = False
+        self.selected = None
+        self.bullets = []
+        self.effects = []
+        self.state = "IDLE"
+        self.swap_pair = None
+        self.shuffle_board()
 
     def init_grid(self):
         for row in range(GRID_SIZE):
             for col in range(GRID_SIZE):
                 while True:
-                    type_id = random.randint(0, 3)
-                    tile = Tile(type_id, row, col)
-                    self.grid[row][col] = tile
-                    if not self.would_create_match(row, col, type_id):
+                    tid = self.random_tile_type()
+                    self.grid[row][col] = Tile(tid, row, col)
+                    if tid == BOMB_TYPE or not self.would_create_match(row, col, tid):
                         break
 
-    def would_create_match(self, row, col, type_id):
+    def shuffle_board(self):
+        positions = []
+        types = []
+        for r in range(GRID_SIZE):
+            for c in range(GRID_SIZE):
+                t = self.grid[r][c]
+                if t is not None and not t.is_blocker and not t.is_bomb and not t.to_remove:
+                    positions.append((r, c))
+                    types.append(t.type_id)
+        for _ in range(20):
+            random.shuffle(types)
+            ok = True
+            for (r, c), tid in zip(positions, types):
+                if self._would_create_after_shuffle(r, c, tid):
+                    ok = False
+                    break
+            if ok:
+                break
+        for (r, c), tid in zip(positions, types):
+            t = self.grid[r][c]
+            t.type_id = tid
+            t.is_bomb = False
+            t.spawn_t = 0.0
+            t.spawn_start_y = t.y - (TILE_SIZE + MARGIN) * 3
+            t.y = t.spawn_start_y
+        self.state = "FALL_ANIM"
+
+    def _would_create_after_shuffle(self, row, col, tid):
         if col >= 2:
-            left1 = self.grid[row][col - 1]
-            left2 = self.grid[row][col - 2]
-            if left1 and left2 and not left1.is_blocker and not left2.is_blocker \
-                    and left1.type_id == type_id and left2.type_id == type_id:
+            l1 = self.grid[row][col - 1]
+            l2 = self.grid[row][col - 2]
+            if l1 and l2 and not l1.is_blocker and not l2.is_blocker and l1.type_id == tid and l2.type_id == tid:
                 return True
         if row >= 2:
-            up1 = self.grid[row - 1][col]
-            up2 = self.grid[row - 2][col]
-            if up1 and up2 and not up1.is_blocker and not up2.is_blocker \
-                    and up1.type_id == type_id and up2.type_id == type_id:
+            u1 = self.grid[row - 1][col]
+            u2 = self.grid[row - 2][col]
+            if u1 and u2 and not u1.is_blocker and not u2.is_blocker and u1.type_id == tid and u2.type_id == tid:
+                return True
+        return False
+
+    def would_create_match(self, row, col, tid):
+        if col >= 2:
+            l1, l2 = self.grid[row][col - 1], self.grid[row][col - 2]
+            if l1 and l2 and not l1.is_blocker and not l2.is_blocker and l1.type_id == tid and l2.type_id == tid:
+                return True
+        if row >= 2:
+            u1, u2 = self.grid[row - 1][col], self.grid[row - 2][col]
+            if u1 and u2 and not u1.is_blocker and not u2.is_blocker and u1.type_id == tid and u2.type_id == tid:
                 return True
         return False
 
     def get_tile_at(self, x, y):
         if x >= BOARD_WIDTH:
             return None
-        actual_grid_w = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
-        actual_grid_h = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
-        grid_start_x = (BOARD_WIDTH - actual_grid_w) // 2
-        grid_start_y = HUD_HEIGHT + (BOARD_HEIGHT - actual_grid_h) // 2
-        col = (x - grid_start_x) // (TILE_SIZE + MARGIN)
-        row = (y - grid_start_y) // (TILE_SIZE + MARGIN)
+        aw = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
+        ah = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
+        gx = (BOARD_WIDTH - aw) // 2
+        gy = HUD_HEIGHT + (BOARD_HEIGHT - ah) // 2
+        col = (x - gx) // (TILE_SIZE + MARGIN)
+        row = (y - gy) // (TILE_SIZE + MARGIN)
         if 0 <= row < GRID_SIZE and 0 <= col < GRID_SIZE:
             return self.grid[row][col]
         return None
 
+    def matchable(self, t):
+        return t is not None and not t.is_blocker and not t.is_bomb and not t.to_remove
+
     def find_matches(self):
         matches = set()
-
-        def fruit(t):
-            return t is not None and not t.is_blocker and not t.to_remove
-
         for row in range(GRID_SIZE):
             for col in range(GRID_SIZE - 2):
-                t1 = self.grid[row][col]
-                t2 = self.grid[row][col + 1]
-                t3 = self.grid[row][col + 2]
-                if fruit(t1) and fruit(t2) and fruit(t3):
-                    if t1.type_id == t2.type_id == t3.type_id:
-                        matches.add((row, col))
-                        matches.add((row, col + 1))
-                        matches.add((row, col + 2))
+                a, b, c = self.grid[row][col], self.grid[row][col + 1], self.grid[row][col + 2]
+                if self.matchable(a) and self.matchable(b) and self.matchable(c) and a.type_id == b.type_id == c.type_id:
+                    matches.update([(row, col), (row, col + 1), (row, col + 2)])
         for col in range(GRID_SIZE):
             for row in range(GRID_SIZE - 2):
-                t1 = self.grid[row][col]
-                t2 = self.grid[row + 1][col]
-                t3 = self.grid[row + 2][col]
-                if fruit(t1) and fruit(t2) and fruit(t3):
-                    if t1.type_id == t2.type_id == t3.type_id:
-                        matches.add((row, col))
-                        matches.add((row + 1, col))
-                        matches.add((row + 2, col))
+                a, b, c = self.grid[row][col], self.grid[row + 1][col], self.grid[row + 2][col]
+                if self.matchable(a) and self.matchable(b) and self.matchable(c) and a.type_id == b.type_id == c.type_id:
+                    matches.update([(row, col), (row + 1, col), (row + 2, col)])
         return matches
 
     def damage_adjacent_blockers(self, matches):
         directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
         damaged = set()
-        for (r, c) in matches:
+        for r, c in matches:
             for dr, dc in directions:
                 nr, nc = r + dr, c + dc
                 if 0 <= nr < GRID_SIZE and 0 <= nc < GRID_SIZE:
                     t = self.grid[nr][nc]
-                    if t is not None and t.is_blocker and not t.to_remove:
-                        if (nr, nc) not in damaged:
-                            t.take_hit()
-                            damaged.add((nr, nc))
+                    if t is not None and t.is_blocker and not t.to_remove and (nr, nc) not in damaged:
+                        t.take_hit()
+                        damaged.add((nr, nc))
 
     def spawn_blocker_random(self):
-        empty = []
-        for row in range(GRID_SIZE):
-            for col in range(GRID_SIZE):
-                t = self.grid[row][col]
-                if t is None or t.to_remove:
-                    empty.append((row, col))
+        empty = [(r, c) for r in range(GRID_SIZE) for c in range(GRID_SIZE)
+                 if self.grid[r][c] is None or self.grid[r][c].to_remove]
         if not empty:
             return
-        row, col = random.choice(empty)
-        self.grid[row][col] = Blocker(row, col)
+        r, c = random.choice(empty)
+        self.grid[r][c] = Blocker(r, c)
+
+    def bullet_start_x(self):
+        aw = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
+        gx = (BOARD_WIDTH - aw) // 2
+        return gx + aw + 5
 
     def spawn_bullets_for_matches(self, matches):
-        actual_grid_w = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
-        grid_start_x = (BOARD_WIDTH - actual_grid_w) // 2
-        bullet_spawn_x = grid_start_x + actual_grid_w + 5
-        for (r, c) in matches:
-            tile = self.grid[r][c]
-            if tile is None or tile.is_blocker:
+        sx = self.bullet_start_x()
+        for r, c in matches:
+            t = self.grid[r][c]
+            if t is None or t.is_blocker or t.is_bomb:
                 continue
-            spawn_y = tile.y + TILE_SIZE / 2
-            self.bullets.append(Bullet(bullet_spawn_x, spawn_y, BULLET_COLORS[tile.type_id]))
+            self.bullets.append(Bullet(sx, t.y + TILE_SIZE / 2, BULLET_COLORS[t.type_id]))
 
-    # ===== OpenCV 全屏视频（修复闪烁）=====
-    def start_video(self):
+    # ===== 炸弹逻辑 =====
+    def trigger_adjacent_bombs(self, matched_cells):
+        visited = set()
+        bombs = []
+        for (r, c) in matched_cells:
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < GRID_SIZE and 0 <= nc < GRID_SIZE:
+                        t = self.grid[nr][nc]
+                        if t is not None and t.is_bomb and not t.to_remove:
+                            bombs.append((nr, nc))
+        for (r, c) in bombs:
+            if (r, c) in visited:
+                continue
+            t = self.grid[r][c]
+            if t is None or not t.is_bomb:
+                continue
+            visited.add((r, c))
+            self.explode_bomb(r, c, visited)
+
+    def explode_bomb(self, r, c, visited):
+        bomb = self.grid[r][c]
+        if bomb is None:
+            return
+        self.effects.append({"x": bomb.x + TILE_SIZE / 2, "y": bomb.y + TILE_SIZE / 2, "t": 0.0})
+        self.score += 30
+        sx = self.bullet_start_x()
+        chain = []
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                nr, nc = r + dr, c + dc
+                if not (0 <= nr < GRID_SIZE and 0 <= nc < GRID_SIZE):
+                    continue
+                t = self.grid[nr][nc]
+                if t is None or t.to_remove:
+                    continue
+                if t.is_blocker:
+                    t.hits_left = 0
+                    t.flash_frame = 3
+                    t.start_remove()
+                    self.score += 10
+                    continue
+                if t.is_bomb and (nr, nc) != (r, c):
+                    chain.append((nr, nc))
+                    continue
+                t.start_remove()
+                self.bullets.append(Bullet(sx, t.y + TILE_SIZE / 2, BOMB_BULLET_COLOR))
+                self.score += 10
+        for (nr, nc) in chain:
+            if (nr, nc) in visited:
+                continue
+            visited.add((nr, nc))
+            self.explode_bomb(nr, nc, visited)
+
+    def play_video_fullscreen(self):
         if not os.path.exists(VIDEO_PATH):
             print("Video not found:", VIDEO_PATH)
-            self.do_reset()
+            self._ad_wait_no_video()
             return
-        try:
-            if self.cap is not None:
-                self.cap.release()
-            self.cap = cv2.VideoCapture(VIDEO_PATH)
-            if not self.cap.isOpened():
-                print("Cannot open video:", VIDEO_PATH)
-                self.cap = None
-                self.do_reset()
+        cap = cv2.VideoCapture(VIDEO_PATH)
+        if not cap.isOpened():
+            print("Cannot open video")
+            self._ad_wait_no_video()
+            return
+
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        fps = fps if fps and fps > 1 else 30.0
+        vclock = pygame.time.Clock()
+
+        remaining = AD_SECONDS
+        last_tick = pygame.time.get_ticks()
+        finished = False
+
+        while not finished:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    raise SystemExit
+
+            ok, frame = cap.read()
+            if ok:
+                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                if frame.shape[1] != SCREEN_WIDTH or frame.shape[0] != SCREEN_HEIGHT:
+                    frame = cv2.resize(frame, (SCREEN_WIDTH, SCREEN_HEIGHT))
+                surf = pygame.surfarray.make_surface(frame.swapaxes(0, 1))
+                self.screen.blit(surf, (0, 0))
+            else:
+                self.screen.fill((0, 0, 0))
+
+            now = pygame.time.get_ticks()
+            elapsed = (now - last_tick) / 1000.0
+            if elapsed >= 1.0:
+                last_tick = now
+                remaining -= 1
+                if remaining <= 0:
+                    remaining = 0
+                    finished = True
+
+            ctext = self.font_big.render(f"Ad  {remaining:02d}", True, (255, 255, 255))
+            bg = pygame.Surface((ctext.get_width() + 30, ctext.get_height() + 16), pygame.SRCALPHA)
+            bg.fill((0, 0, 0, 160))
+            self.screen.blit(bg, (20, 20))
+            self.screen.blit(ctext, (35, 28))
+
+            tip = self.font_small.render("Ad cannot be skipped", True, (220, 220, 220))
+            self.screen.blit(tip, tip.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 30)))
+
+            pygame.display.flip()
+            vclock.tick_busy_loop(max(1, int(fps)))
+
+        cap.release()
+
+    def _ad_wait_no_video(self):
+        remaining = AD_SECONDS
+        last_tick = pygame.time.get_ticks()
+        while remaining > 0:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    raise SystemExit
+            self.screen.fill((0, 0, 0))
+            now = pygame.time.get_ticks()
+            if (now - last_tick) / 1000.0 >= 1.0:
+                last_tick = now
+                remaining -= 1
+            ctext = self.font_big.render(f"Ad  {remaining:02d}", True, (255, 255, 255))
+            self.screen.blit(ctext, ctext.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)))
+            pygame.display.flip()
+            self.clock.tick(30)
+
+    def handle_r_press(self):
+        if self.game_over:
+            self.play_video_fullscreen()
+            self.revive_after_ad()
+        elif self.win:
+            return
+        else:
+            if self.shuffle_left <= 0:
                 return
-            fps = self.cap.get(cv2.CAP_PROP_FPS)
-            self.video_fps = fps if fps and fps > 1 else 30.0
-            self.video_frame_delay = 1.0 / self.video_fps
-            self.video_playing = True
-            self.last_video_surf = None
-        except Exception as e:
-            print("Video start failed:", repr(e))
-            self.do_reset()
-
-    def update_video(self, dt):
-        if not self.video_playing or self.cap is None:
-            return
-        # 用累积时间控制抽帧，到点才读一帧，避免一帧多读造成闪烁
-        self.video_frame_delay -= dt
-        if self.video_frame_delay > 0:
-            # 还没到下一帧，沿用最后一帧，不重画空白
-            if self.last_video_surf is not None:
-                self.screen.blit(self.last_video_surf, (0, 0))
-                pygame.display.flip()
-            return
-
-        ok, frame = self.cap.read()
-        if not ok:
-            self.cap.release()
-            self.cap = None
-            self.video_playing = False
-            self.last_video_surf = None
-            self.do_reset()
-            return
-
-        # 读一帧就补回帧间隔，慢帧时最多补 0.5 秒防止堆积
-        self.video_frame_delay = min(0.5, 1.0 / self.video_fps)
-
-        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        frame = cv2.resize(frame, (SCREEN_WIDTH, SCREEN_HEIGHT))
-        surf = pygame.surfarray.make_surface(frame.swapaxes(0, 1))
-        self.last_video_surf = surf
-        self.screen.blit(surf, (0, 0))
-        pygame.display.flip()
-
-    def do_reset(self):
-        self.grid = [[None] * GRID_SIZE for _ in range(GRID_SIZE)]
-        self.selected = None
-        self.score = 0
-        self.state = "IDLE"
-        self.swap_pair = None
-        self.boss = Boss()
-        self.bullets = []
-        self.time_left = COUNTDOWN_SECONDS
-        self.time_accum = 0.0
-        self.game_over = False
-        self.win = False
-        self.init_grid()
+            self.shuffle_left -= 1
+            self.shuffle_board()
 
     def handle_click(self, x, y):
-        if self.video_playing:
+        if self.menu_state == "MENU":
+            for rect, action in self.menu_buttons:
+                if rect.collidepoint(x, y):
+                    if action == "continue":
+                        self.menu_state = "PLAY"
+                    elif action == "levels":
+                        self.menu_state = "LEVEL_SELECT"
+                    elif action == "quit":
+                        pygame.event.post(pygame.event.Event(pygame.QUIT))
+                    return
+            return
+        if self.menu_state == "LEVEL_SELECT":
+            if self.back_rect.collidepoint(x, y):
+                self.menu_state = "MENU"
+                return
+            for i, rect in enumerate(self.level_rects):
+                if rect.collidepoint(x, y) and self.unlocked[i]:
+                    self.start_level(i)
+                    self.menu_state = "PLAY"
+                    return
+            return
+
+        if self.win and self.win_overlay_finished:
+            if self.next_btn_rect.collidepoint(x, y):
+                nxt = self.current_level + 1
+                if nxt < len(LEVELS):
+                    self.unlocked[nxt] = True
+                    self.start_level(nxt)
+                else:
+                    self.start_level(0)
+            return
+
+        if self.game_over:
+            if self.revive_btn_rect.collidepoint(x, y):
+                self.handle_r_press()
+            return
+        if self.win or self.state != "IDLE":
             return
         if self.btn_rect.collidepoint(x, y):
-            self.start_video()
-            return
-        if self.game_over or self.win:
-            return
-        if self.state != "IDLE":
+            self.handle_r_press()
             return
         tile = self.get_tile_at(x, y)
-        if tile is None or tile.is_blocker:
+        if tile is None or tile.is_blocker or tile.is_bomb:
             self.selected = None
             return
         if self.selected is None:
@@ -658,9 +831,7 @@ class Match3Game:
         elif self.selected == tile:
             self.selected = None
         else:
-            dr = abs(self.selected.row - tile.row)
-            dc = abs(self.selected.col - tile.col)
-            if dr + dc == 1:
+            if abs(self.selected.row - tile.row) + abs(self.selected.col - tile.col) == 1:
                 self.start_swap(self.selected, tile)
                 self.selected = None
             else:
@@ -685,37 +856,35 @@ class Match3Game:
         t1.start_move(r1, c1)
         t2.start_move(r2, c2)
 
+    def resolve_matches(self, matches):
+        self.spawn_bullets_for_matches(matches)
+        self.damage_adjacent_blockers(matches)
+        self.score += len(matches) * 10
+        for r, c in matches:
+            self.grid[r][c].start_remove()
+        self.trigger_adjacent_bombs(matches)
+        self.state = "REMOVE_ANIM"
+
     def check_matches(self):
         matches = self.find_matches()
         if not matches:
             t1, t2 = self.swap_pair
             self.swap_back(t1, t2)
             return
-
-        self.spawn_bullets_for_matches(matches)
-        self.damage_adjacent_blockers(matches)
-
-        self.score += len(matches) * 10
-        for (r, c) in matches:
-            self.grid[r][c].start_remove()
-        self.state = "REMOVE_ANIM"
+        self.resolve_matches(matches)
 
     def remove_finish(self):
         for r in range(GRID_SIZE):
             for c in range(GRID_SIZE):
-                tile = self.grid[r][c]
-                if tile and tile.to_remove and tile.remove_t >= 1.0:
+                t = self.grid[r][c]
+                if t and t.to_remove and t.remove_t >= 1.0:
                     self.grid[r][c] = None
         self.apply_gravity()
 
     def apply_gravity(self):
         self.state = "FALL_ANIM"
         for col in range(GRID_SIZE):
-            tiles = []
-            for row in range(GRID_SIZE):
-                t = self.grid[row][col]
-                if t is not None:
-                    tiles.append(t)
+            tiles = [self.grid[r][col] for r in range(GRID_SIZE) if self.grid[r][col] is not None]
             for r in range(GRID_SIZE):
                 self.grid[r][col] = None
             new_r = GRID_SIZE - 1
@@ -724,18 +893,29 @@ class Match3Game:
                 t.start_move(new_r, col)
                 new_r -= 1
             while new_r >= 0:
-                tid = random.randint(0, 3)
-                new_tile = Tile(tid, new_r, col)
-                new_tile.start_spawn()
-                self.grid[new_r][col] = new_tile
+                nt = Tile(self.random_tile_type(), new_r, col)
+                nt.start_spawn()
+                self.grid[new_r][col] = nt
                 new_r -= 1
 
     def update_state(self, dt):
-        if self.video_playing:
-            self.update_video(dt)
+        if self.menu_state != "PLAY":
             return
 
-        if not self.game_over and not self.win:
+        if self.win:
+            if not self.win_overlay_finished:
+                self.win_overlay_y += self.win_overlay_speed * dt
+                if self.win_overlay_y >= 0:
+                    self.win_overlay_y = 0
+                    self.win_overlay_finished = True
+            else:
+                if self.win_text_alpha < 255:
+                    self.win_text_alpha = min(255, self.win_text_alpha + dt * 400)
+                if self.win_btn_alpha < 255:
+                    self.win_btn_alpha = min(255, self.win_btn_alpha + dt * 300)
+            return
+
+        if not self.game_over:
             self.time_accum += dt
             if self.time_accum >= 1.0:
                 self.time_accum -= 1.0
@@ -752,24 +932,27 @@ class Match3Game:
                     t.update(dt)
                     all_tiles.append(t)
 
-        if not self.game_over and not self.win:
-            self.boss.update(dt, self.bullets)
+        for e in self.effects:
+            e["t"] += dt
+        self.effects = [e for e in self.effects if e["t"] < 0.4]
 
-        if self.boss.phase() == 3 and not self.game_over and not self.win:
+        if not self.game_over:
+            self.boss.update(dt, self.bullets)
             self.boss.blocker_timer += dt
-            if self.boss.blocker_timer >= BLOCKER_SPAWN_INTERVAL:
+            if self.boss.blocker_timer >= self.boss.cfg["block_int"]:
                 self.boss.blocker_timer = 0.0
                 self.spawn_blocker_random()
 
-        if self.boss.hp_current <= 0:
+        if self.boss.hp_target <= 0:
             self.win = True
+            self.bullets = []
+            return
 
         boss_rect = self.boss.get_rect()
         for b in self.bullets:
             b.update()
-            bullet_rect = pygame.Rect(b.x - BULLET_RADIUS, b.y - BULLET_RADIUS,
-                                      BULLET_RADIUS * 2, BULLET_RADIUS * 2)
-            if bullet_rect.colliderect(boss_rect):
+            br = pygame.Rect(b.x - BULLET_RADIUS, b.y - BULLET_RADIUS, BULLET_RADIUS * 2, BULLET_RADIUS * 2)
+            if br.colliderect(boss_rect):
                 b.alive = False
                 self.boss.take_damage(BULLET_DAMAGE)
         self.bullets = [b for b in self.bullets if b.alive]
@@ -784,109 +967,201 @@ class Match3Game:
                 self.state = "IDLE"
                 self.swap_pair = None
         elif self.state == "REMOVE_ANIM":
-            removing = [t for t in all_tiles if t.to_remove and t.remove_t < 1.0]
-            if len(removing) == 0:
+            if not any(t.to_remove and t.remove_t < 1.0 for t in all_tiles):
                 self.remove_finish()
         elif self.state == "FALL_ANIM":
-            animating = any(t.is_animating() for t in all_tiles)
-            if not animating:
-                matches = self.find_matches()
-                if matches:
-                    self.spawn_bullets_for_matches(matches)
-                    self.damage_adjacent_blockers(matches)
-                    self.score += len(matches) * 10
-                    for (r, c) in matches:
-                        self.grid[r][c].start_remove()
-                    self.state = "REMOVE_ANIM"
+            if not any(t.is_animating() for t in all_tiles):
+                m = self.find_matches()
+                if m:
+                    self.resolve_matches(m)
                 else:
                     self.state = "IDLE"
+
+    def draw_effects(self):
+        for e in self.effects:
+            p = e["t"] / 0.4
+            r = int(20 + 60 * p)
+            alpha = int(200 * (1 - p))
+            s = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+            pygame.draw.circle(s, (255, 140, 40, alpha), (r, r), r, 4)
+            self.screen.blit(s, (e["x"] - r, e["y"] - r))
 
     def draw_hud(self):
         pygame.draw.rect(self.screen, COLOR_HUD, (0, 0, SCREEN_WIDTH, HUD_HEIGHT))
         pygame.draw.line(self.screen, COLOR_DIVIDER, (0, HUD_HEIGHT), (SCREEN_WIDTH, HUD_HEIGHT), 3)
-
-        time_color = (255, 80, 80) if self.time_left <= 10 else (255, 255, 255)
-        time_text = self.font_big.render(f"{self.time_left}", True, time_color)
-        self.screen.blit(time_text, time_text.get_rect(center=(SCREEN_WIDTH // 2, HUD_HEIGHT // 2)))
-
-        score_text = self.font_small.render(f"Score: {self.score}", True, (255, 255, 255))
-        self.screen.blit(score_text, (20, HUD_HEIGHT // 2 - 10))
+        tc = (255, 80, 80) if self.time_left <= 10 else (255, 255, 255)
+        ts = self.font_big.render(f"{self.time_left}", True, tc)
+        self.screen.blit(ts, ts.get_rect(center=(SCREEN_WIDTH // 2, HUD_HEIGHT // 2)))
+        self.screen.blit(self.font_small.render(f"Score: {self.score}", True, (255, 255, 255)),
+                         (20, HUD_HEIGHT // 2 - 10))
+        self.screen.blit(self.font_small.render(f"Level {self.current_level + 1}/{len(LEVELS)}", True, (255, 220, 120)),
+                         (SCREEN_WIDTH - 180, HUD_HEIGHT // 2 - 10))
 
     def draw(self):
         self.screen.fill(COLOR_BG)
-        self.draw_hud()
+        if self.menu_state == "PLAY":
+            self.draw_hud()
+            pygame.draw.rect(self.screen, COLOR_PANEL,
+                             (BOARD_WIDTH, HUD_HEIGHT, SCREEN_WIDTH - BOARD_WIDTH, SCREEN_HEIGHT - HUD_HEIGHT))
+            pygame.draw.line(self.screen, COLOR_DIVIDER, (BOARD_WIDTH, HUD_HEIGHT), (BOARD_WIDTH, SCREEN_HEIGHT), 3)
+            pygame.draw.line(self.screen, COLOR_DIVIDER, (700, HUD_HEIGHT), (700, SCREEN_HEIGHT), 3)
+            aw = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
+            ah = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
+            gx = (BOARD_WIDTH - aw) // 2 - 10
+            gy = HUD_HEIGHT + (BOARD_HEIGHT - ah) // 2 - 10
+            pygame.draw.rect(self.screen, COLOR_GRID_BG, (gx, gy, aw + 20, ah + 20), border_radius=15)
+            pygame.draw.rect(self.screen, (60, 60, 80), (gx, gy, aw + 20, ah + 20), 2, border_radius=15)
+            for r in range(GRID_SIZE):
+                for c in range(GRID_SIZE):
+                    t = self.grid[r][c]
+                    if t:
+                        t.draw(self.screen, selected=(t is self.selected and self.state == "IDLE"
+                                                        and not self.game_over and not self.win))
+            self.boss.draw(self.screen)
+            for b in self.bullets:
+                b.draw(self.screen)
+            self.draw_effects()
 
-        pygame.draw.rect(self.screen, COLOR_PANEL,
-                         (BOARD_WIDTH, HUD_HEIGHT, SCREEN_WIDTH - BOARD_WIDTH, SCREEN_HEIGHT - HUD_HEIGHT))
-        pygame.draw.line(self.screen, COLOR_DIVIDER,
-                         (BOARD_WIDTH, HUD_HEIGHT), (BOARD_WIDTH, SCREEN_HEIGHT), 3)
-        pygame.draw.line(self.screen, COLOR_DIVIDER,
-                         (700, HUD_HEIGHT), (700, SCREEN_HEIGHT), 3)
+            r_color = COLOR_BTN_DISABLED if self.shuffle_left <= 0 else (COLOR_BTN_HOVER if self.btn_hover else COLOR_BTN)
+            pygame.draw.rect(self.screen, r_color, self.btn_rect, border_radius=10)
+            pygame.draw.rect(self.screen, (255, 255, 255), self.btn_rect, 2, border_radius=10)
+            bt = self.font_small.render("R", True, (255, 255, 255))
+            self.screen.blit(bt, bt.get_rect(center=self.btn_rect.center))
+            hint = self.font_small.render(f"Shuffle x{self.shuffle_left}", True, (200, 200, 200))
+            self.screen.blit(hint, hint.get_rect(center=(self.btn_rect.centerx, self.btn_rect.bottom + 18)))
 
-        actual_grid_w = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
-        actual_grid_h = GRID_SIZE * TILE_SIZE + (GRID_SIZE - 1) * MARGIN
-        grid_x = (BOARD_WIDTH - actual_grid_w) // 2 - 10
-        grid_y = HUD_HEIGHT + (BOARD_HEIGHT - actual_grid_h) // 2 - 10
-        pygame.draw.rect(self.screen, COLOR_GRID_BG,
-                         (grid_x, grid_y, actual_grid_w + 20, actual_grid_h + 20), border_radius=15)
-        pygame.draw.rect(self.screen, (60, 60, 80),
-                         (grid_x, grid_y, actual_grid_w + 20, actual_grid_h + 20), 2, border_radius=15)
+            tip = self.font_tiny.render("Bomb: match next to it", True, (170, 170, 180))
+            self.screen.blit(tip, tip.get_rect(center=(850, SCREEN_HEIGHT - 25)))
 
-        for r in range(GRID_SIZE):
-            for c in range(GRID_SIZE):
-                tile = self.grid[r][c]
-                if tile:
-                    tile.draw(self.screen,
-                              selected=(tile is self.selected
-                                        and self.state == "IDLE"
-                                        and not self.video_playing
-                                        and not self.game_over
-                                        and not self.win))
+            if self.game_over:
+                ov = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+                ov.fill((0, 0, 0, 170))
+                self.screen.blit(ov, (0, 0))
+                m = self.font_big.render("TIME UP", True, (255, 100, 100))
+                self.screen.blit(m, m.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 60)))
+                pygame.draw.rect(self.screen,
+                                 COLOR_BTN_HOVER if self.revive_hover else COLOR_BTN,
+                                 self.revive_btn_rect, border_radius=12)
+                pygame.draw.rect(self.screen, (255, 255, 255), self.revive_btn_rect, 2, border_radius=12)
+                rb = self.font_mid.render("R  Watch Ad", True, (255, 255, 255))
+                self.screen.blit(rb, rb.get_rect(center=self.revive_btn_rect.center))
+                s = self.font_small.render("Watch ad to continue (keep boss HP)", True, (200, 200, 200))
+                self.screen.blit(s, s.get_rect(center=(SCREEN_WIDTH // 2, self.revive_btn_rect.bottom + 24)))
+                s2 = self.font_small.render("Press ESC for menu", True, (200, 200, 200))
+                self.screen.blit(s2, s2.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 40)))
 
-        self.boss.draw(self.screen)
-        for bullet in self.bullets:
-            bullet.draw(self.screen)
+            if self.win:
+                black_sheet = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+                black_sheet.fill((0, 0, 0, 255))
+                self.screen.blit(black_sheet, (0, self.win_overlay_y))
 
-        btn_color = COLOR_BTN_HOVER if self.btn_hover else COLOR_BTN
-        pygame.draw.rect(self.screen, btn_color, self.btn_rect, border_radius=10)
-        pygame.draw.rect(self.screen, (255, 255, 255), self.btn_rect, 2, border_radius=10)
-        btn_text = self.font_small.render("R", True, (255, 255, 255))
-        self.screen.blit(btn_text, btn_text.get_rect(center=self.btn_rect.center))
+                if self.win_overlay_finished:
+                    title = self.font_big.render("YOU WIN", True, (255, 215, 0))
+                    title.set_alpha(self.win_text_alpha)
+                    self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 40)))
 
-        if self.game_over:
-            overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 170))
-            self.screen.blit(overlay, (0, 0))
-            msg = self.font_big.render("TIME UP", True, (255, 100, 100))
-            self.screen.blit(msg, msg.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)))
-        elif self.win:
-            overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 170))
-            self.screen.blit(overlay, (0, 0))
-            msg = self.font_big.render("WIN!", True, (120, 255, 120))
-            self.screen.blit(msg, msg.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)))
+                    btn_color = (110, 160, 230) if self.next_btn_hover else (80, 130, 200)
+                    btn_surface = pygame.Surface((self.next_btn_rect.w, self.next_btn_rect.h), pygame.SRCALPHA)
+                    pygame.draw.rect(btn_surface, (*btn_color, self.win_btn_alpha), btn_surface.get_rect(), border_radius=14)
+                    pygame.draw.rect(btn_surface, (255, 255, 255, self.win_btn_alpha), btn_surface.get_rect(), 3, border_radius=14)
+                    nb = self.font_mid.render("NEXT LEVEL", True, (255, 255, 255))
+                    nb.set_alpha(self.win_btn_alpha)
+                    btn_surface.blit(nb, nb.get_rect(center=(self.next_btn_rect.w // 2, self.next_btn_rect.h // 2)))
+                    self.screen.blit(btn_surface, self.next_btn_rect)
 
+        elif self.menu_state == "MENU":
+            self._draw_main_menu()
+        else:
+            self._draw_level_select()
         pygame.display.flip()
+
+    def _draw_main_menu(self):
+        self.screen.fill(COLOR_MENU_BG)
+        title = self.font_big.render("GAME MENU", True, (255, 255, 255))
+        self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 120)))
+        self.menu_buttons = []
+        y = 220
+        for action, text in [("continue", "CONTINUE"), ("levels", "SELECT LEVEL"), ("quit", "QUIT")]:
+            rect = pygame.Rect(SCREEN_WIDTH // 2 - 160, y, 320, 60)
+            pygame.draw.rect(self.screen, COLOR_BTN_HOVER if self.menu_hover == action else COLOR_BTN, rect, border_radius=12)
+            pygame.draw.rect(self.screen, (255, 255, 255), rect, 2, border_radius=12)
+            t = self.font_mid.render(text, True, (255, 255, 255))
+            self.screen.blit(t, t.get_rect(center=rect.center))
+            self.menu_buttons.append((rect, action))
+            y += 90
+
+    def _draw_level_select(self):
+        self.screen.fill(COLOR_MENU_BG)
+        title = self.font_big.render("SELECT LEVEL", True, (255, 255, 255))
+        self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 60)))
+        cols = 5
+        cw, ch, gx, gy = 120, 80, 30, 25
+        total = cols * cw + (cols - 1) * gx
+        sx = (SCREEN_WIDTH - total) // 2
+        sy = 140
+        self.level_rects = []
+        for i in range(len(LEVELS)):
+            r, c = i // cols, i % cols
+            rect = pygame.Rect(sx + c * (cw + gx), sy + r * (ch + gy), cw, ch)
+            self.level_rects.append(rect)
+            unlocked = self.unlocked[i]
+            hover = unlocked and self.menu_hover == f"lv{i}"
+            color = COLOR_BTN_DISABLED if not unlocked else (COLOR_BTN_HOVER if hover else COLOR_BTN)
+            pygame.draw.rect(self.screen, color, rect, border_radius=10)
+            pygame.draw.rect(self.screen, (255, 255, 255), rect, 2, border_radius=10)
+            t = self.font_mid.render(f"{i + 1}", True, (120, 120, 130) if not unlocked else (255, 255, 255))
+            self.screen.blit(t, t.get_rect(center=rect.center))
+        self.back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 120, SCREEN_HEIGHT - 90, 240, 50)
+        pygame.draw.rect(self.screen, COLOR_BTN_HOVER if self.menu_hover == "back" else COLOR_BTN, self.back_rect, border_radius=10)
+        pygame.draw.rect(self.screen, (255, 255, 255), self.back_rect, 2, border_radius=10)
+        t = self.font_small.render("BACK", True, (255, 255, 255))
+        self.screen.blit(t, t.get_rect(center=self.back_rect.center))
+
+    def _menu_hit_test(self, mx, my):
+        self.menu_hover = None
+        if self.menu_state == "MENU":
+            for rect, action in self.menu_buttons:
+                if rect.collidepoint(mx, my):
+                    self.menu_hover = action
+                    return
+        elif self.menu_state == "LEVEL_SELECT":
+            if self.back_rect.collidepoint(mx, my):
+                self.menu_hover = "back"
+                return
+            for i, rect in enumerate(self.level_rects):
+                if rect.collidepoint(mx, my) and self.unlocked[i]:
+                    self.menu_hover = f"lv{i}"
+                    return
 
     def run(self):
         running = True
         while running:
             dt = self.clock.tick(60) / 1000.0
             mx, my = pygame.mouse.get_pos()
-            self.btn_hover = self.btn_rect.collidepoint(mx, my)
-
+            if self.menu_state == "PLAY":
+                self.btn_hover = self.btn_rect.collidepoint(mx, my)
+                self.revive_hover = self.revive_btn_rect.collidepoint(mx, my)
+                self.next_btn_hover = self.next_btn_rect.collidepoint(mx, my) if (self.win and self.win_overlay_finished) else False
+            else:
+                self._menu_hit_test(mx, my)
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        if self.menu_state == "PLAY":
+                            self.menu_state = "MENU"
+                        elif self.menu_state == "MENU":
+                            self.menu_state = "PLAY"
+                        else:
+                            self.menu_state = "MENU"
+                    elif event.key == pygame.K_r:
+                        if self.menu_state == "PLAY" and not self.win:
+                            self.handle_r_press()
                 elif event.type == pygame.MOUSEBUTTONDOWN:
-                    if self.video_playing:
-                        continue
                     self.handle_click(event.pos[0], event.pos[1])
             self.update_state(dt)
             self.draw()
-
-        if self.cap is not None:
-            self.cap.release()
         pygame.quit()
 
 
