@@ -86,6 +86,12 @@ COLOR_MENU_BG = (20, 20, 35)
 
 BULLET_COLORS = [(255, 60, 60), (255, 220, 40), (70, 200, 90), (40, 80, 220)]
 
+# ===== 彩花配色 =====
+CONFETTI_COLORS = [
+    (255, 90, 90), (255, 200, 60), (90, 220, 120), (80, 160, 255),
+    (200, 120, 255), (255, 150, 220), (120, 240, 230), (255, 255, 255),
+]
+
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 pygame.display.set_caption("Match-3")
 
@@ -124,6 +130,24 @@ except Exception as e:
 VIDEO_PATH = r"D:\vs code\备份for_new_python\v1\new_python\video\1_720p.mp4"
 
 
+def render_gradient_text(text, font, top_color, bottom_color):
+    """把文字渲染成上浅下深的渐变色（保留透明通道）。"""
+    base = font.render(text, True, (255, 255, 255))
+    w, h = base.get_size()
+    if w <= 0 or h <= 0:
+        return base
+    grad = pygame.Surface((w, h))
+    for y in range(h):
+        t = y / max(1, h - 1)
+        c = (int(top_color[0] + (bottom_color[0] - top_color[0]) * t),
+             int(top_color[1] + (bottom_color[1] - top_color[1]) * t),
+             int(top_color[2] + (bottom_color[2] - top_color[2]) * t))
+        pygame.draw.line(grad, c, (0, y), (w, y))
+    out = base.copy()
+    out.blit(grad, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    return out
+
+
 class Bullet:
     def __init__(self, x, y, color):
         self.x = x
@@ -149,6 +173,46 @@ class Bullet:
             pygame.draw.circle(s, (*self.color, alpha), (r, r), r)
             surf.blit(s, (px - r, py - r))
         pygame.draw.circle(surf, self.color, (int(self.x), int(self.y)), BULLET_RADIUS)
+
+
+class Confetti:
+    """彩花粒子：只向下飘落（vy 恒为正），横向仅做小幅摆动。"""
+
+    def __init__(self, x, y):
+        self.x = float(x)
+        self.y = float(y)
+        self.w = random.randint(6, 12)
+        self.h = random.randint(9, 17)
+        self.color = random.choice(CONFETTI_COLORS)
+        self.vy = random.uniform(70.0, 190.0)          # 始终 > 0 → 只往下飘
+        self.vx = random.uniform(-22.0, 22.0)
+        self.sway_phase = random.uniform(0.0, math.pi * 2)
+        self.sway_amp = random.uniform(8.0, 34.0)
+        self.sway_speed = random.uniform(1.2, 2.8)
+        self.angle = random.uniform(0.0, 360.0)
+        self.spin = random.uniform(-220.0, 220.0)
+        self.base = pygame.Surface((self.w, self.h), pygame.SRCALPHA)
+        self.base.fill(self.color)
+        pygame.draw.line(self.base, (255, 255, 255, 90), (1, 1), (self.w - 2, 1), 1)
+
+    def update(self, dt):
+        self.sway_phase += self.sway_speed * dt
+        self.x += (self.vx + math.sin(self.sway_phase) * self.sway_amp) * dt
+        self.y += self.vy * dt
+        self.angle += self.spin * dt
+        # 落到底部后回到顶部，形成持续的往下飘落
+        if self.y > SCREEN_HEIGHT + 30:
+            self.y = random.uniform(-220.0, -20.0)
+            self.x = random.uniform(-20.0, SCREEN_WIDTH + 20.0)
+        # 横向出界则从另一侧回来
+        if self.x < -50:
+            self.x = SCREEN_WIDTH + 40
+        elif self.x > SCREEN_WIDTH + 50:
+            self.x = -40
+
+    def draw(self, surf):
+        img = pygame.transform.rotate(self.base, self.angle)
+        surf.blit(img, img.get_rect(center=(int(self.x), int(self.y))))
 
 
 BLOCKER_HITS_TO_BREAK = 3
@@ -417,6 +481,7 @@ class Match3Game:
         self.font_tiny = pygame.font.SysFont("Arial", 14, bold=True)
         self.font_big = pygame.font.SysFont("Arial", 48, bold=True)
         self.font_mid = pygame.font.SysFont("Arial", 26, bold=True)
+        self.font_huge = pygame.font.SysFont("Arial", 58, bold=True)
 
         self.unlocked = [True] + [False] * (len(LEVELS) - 1)
         self.current_level = 0
@@ -450,12 +515,34 @@ class Match3Game:
         self.next_btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 130, SCREEN_HEIGHT // 2 + 90, 260, 64)
         self.next_btn_hover = False
 
+        # ===== 最终通关界面（第 20 关之后） =====
+        self.all_cleared = False
+        self.final_overlay_y = -SCREEN_HEIGHT
+        self.final_overlay_speed = 1400          # 与 next level 遮罩同速
+        self.final_overlay_finished = False
+        self.final_text_alpha = 0
+        self.final_btn_alpha = 0
+        self.final_time = 0.0
+        self.close_btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 130, 336, 260, 58)
+        self.close_btn_hover = False
+        self.confetti = []
+        self.final_bg = self._build_final_bg()
+
         self.menu_state = "PLAY"
         self.menu_hover = None
         self.menu_buttons = []
         self.level_rects = []
         self.back_rect = pygame.Rect(0, 0, 240, 50)
         self.start_level(0)
+
+    def _build_final_bg(self):
+        """深蓝 → 紫的竖向渐变幕布。"""
+        surf = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+        for y in range(SCREEN_HEIGHT):
+            t = y / max(1, SCREEN_HEIGHT - 1)
+            c = (int(8 + 26 * t), int(8 + 14 * t), int(26 + 46 * t))
+            pygame.draw.line(surf, c, (0, y), (SCREEN_WIDTH, y))
+        return surf
 
     # ===== 新方块类型生成（含炸弹概率控制） =====
     def count_board_bombs(self):
@@ -495,6 +582,15 @@ class Match3Game:
         self.win_overlay_finished = False
         self.win_text_alpha = 0
         self.win_btn_alpha = 0
+
+        # 重置最终通关界面状态
+        self.all_cleared = False
+        self.final_overlay_y = -SCREEN_HEIGHT
+        self.final_overlay_finished = False
+        self.final_text_alpha = 0
+        self.final_btn_alpha = 0
+        self.final_time = 0.0
+        self.confetti = []
 
         self.init_grid()
 
@@ -803,6 +899,12 @@ class Match3Game:
                     return
             return
 
+        # ===== 最终通关界面：只响应关闭按钮 =====
+        if self.all_cleared:
+            if self.final_overlay_finished and self.close_btn_rect.collidepoint(x, y):
+                pygame.event.post(pygame.event.Event(pygame.QUIT))
+            return
+
         if self.win and self.win_overlay_finished:
             if self.next_btn_rect.collidepoint(x, y):
                 nxt = self.current_level + 1
@@ -810,7 +912,7 @@ class Match3Game:
                     self.unlocked[nxt] = True
                     self.start_level(nxt)
                 else:
-                    self.start_level(0)
+                    self.start_final_screen()
             return
 
         if self.game_over:
@@ -898,8 +1000,50 @@ class Match3Game:
                 self.grid[new_r][col] = nt
                 new_r -= 1
 
+    # ===== 最终通关界面：初始化 =====
+    def start_final_screen(self):
+        self.all_cleared = True
+        self.win = False
+        self.game_over = False
+        self.selected = None
+        self.bullets = []
+        self.effects = []
+        self.state = "IDLE"
+        self.swap_pair = None
+
+        self.final_overlay_y = -SCREEN_HEIGHT
+        self.final_overlay_finished = False
+        self.final_text_alpha = 0
+        self.final_btn_alpha = 0
+        self.final_time = 0.0
+        self.close_btn_hover = False
+
+        # 彩花从屏幕上方起始，之后自然往下飘落
+        self.confetti = []
+        for _ in range(150):
+            cx = random.uniform(-20.0, SCREEN_WIDTH + 20.0)
+            cy = random.uniform(-SCREEN_HEIGHT, -10.0)
+            self.confetti.append(Confetti(cx, cy))
+
     def update_state(self, dt):
         if self.menu_state != "PLAY":
+            return
+
+        # ===== 最终通关界面更新 =====
+        if self.all_cleared:
+            self.final_time += dt
+            if not self.final_overlay_finished:
+                self.final_overlay_y += self.final_overlay_speed * dt
+                if self.final_overlay_y >= 0:
+                    self.final_overlay_y = 0
+                    self.final_overlay_finished = True
+            else:
+                if self.final_text_alpha < 255:
+                    self.final_text_alpha = min(255, self.final_text_alpha + dt * 400)
+                if self.final_btn_alpha < 255:
+                    self.final_btn_alpha = min(255, self.final_btn_alpha + dt * 300)
+            for p in self.confetti:
+                p.update(dt)
             return
 
         if self.win:
@@ -1064,16 +1208,73 @@ class Match3Game:
                     btn_surface = pygame.Surface((self.next_btn_rect.w, self.next_btn_rect.h), pygame.SRCALPHA)
                     pygame.draw.rect(btn_surface, (*btn_color, self.win_btn_alpha), btn_surface.get_rect(), border_radius=14)
                     pygame.draw.rect(btn_surface, (255, 255, 255, self.win_btn_alpha), btn_surface.get_rect(), 3, border_radius=14)
-                    nb = self.font_mid.render("NEXT LEVEL", True, (255, 255, 255))
+                    # 最后一关的按钮改成 FINISH，提示这是终点
+                    is_last = (self.current_level == len(LEVELS) - 1)
+                    label = "FINISH" if is_last else "NEXT LEVEL"
+                    nb = self.font_mid.render(label, True, (255, 255, 255))
                     nb.set_alpha(self.win_btn_alpha)
                     btn_surface.blit(nb, nb.get_rect(center=(self.next_btn_rect.w // 2, self.next_btn_rect.h // 2)))
                     self.screen.blit(btn_surface, self.next_btn_rect)
+
+            # ===== 最终通关界面绘制（覆盖在最上层） =====
+            if self.all_cleared:
+                self.draw_final_screen()
 
         elif self.menu_state == "MENU":
             self._draw_main_menu()
         else:
             self._draw_level_select()
         pygame.display.flip()
+
+    def draw_final_screen(self):
+        # 渐变幕布从上方落下（与 next level 遮罩同一套动画）
+        self.screen.blit(self.final_bg, (0, self.final_overlay_y))
+        if not self.final_overlay_finished:
+            return
+
+        # 彩花：在幕布之上、文字之下
+        for p in self.confetti:
+            p.draw(self.screen)
+
+        # 半透明面板，保证文字可读
+        panel = pygame.Surface((720, 340), pygame.SRCALPHA)
+        pygame.draw.rect(panel, (0, 0, 0, 130), panel.get_rect(), border_radius=22)
+        pygame.draw.rect(panel, (255, 215, 0, 80), panel.get_rect(), 2, border_radius=22)
+        self.screen.blit(panel, (SCREEN_WIDTH // 2 - 360, 80))
+
+        # 渐变标题 + 轻微脉动
+        pulse = 1.0 + 0.03 * math.sin(self.final_time * 2.2)
+        title = render_gradient_text("ALL LEVELS CLEARED!", self.font_huge, (255, 248, 190), (255, 165, 30))
+        tw = max(1, int(title.get_width() * pulse))
+        th = max(1, int(title.get_height() * pulse))
+        title = pygame.transform.smoothscale(title, (tw, th))
+        title.set_alpha(self.final_text_alpha)
+        self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 150)))
+
+        sub = self.font_mid.render(f"All {len(LEVELS)} bosses have been defeated.", True, (225, 225, 235))
+        sub.set_alpha(self.final_text_alpha)
+        self.screen.blit(sub, sub.get_rect(center=(SCREEN_WIDTH // 2, 210)))
+
+        pygame.draw.line(self.screen, (120, 120, 150),
+                         (SCREEN_WIDTH // 2 - 200, 240), (SCREEN_WIDTH // 2 + 200, 240), 2)
+
+        sc = self.font_small.render(f"Final Score: {self.score}", True, (255, 230, 140))
+        sc.set_alpha(self.final_text_alpha)
+        self.screen.blit(sc, sc.get_rect(center=(SCREEN_WIDTH // 2, 268)))
+
+        thanks = self.font_small.render("Thanks for playing!", True, (190, 190, 205))
+        thanks.set_alpha(self.final_text_alpha)
+        self.screen.blit(thanks, thanks.get_rect(center=(SCREEN_WIDTH // 2, 300)))
+
+        # 关闭按钮
+        btn_color = (110, 160, 230) if self.close_btn_hover else (80, 130, 200)
+        bs = pygame.Surface((self.close_btn_rect.w, self.close_btn_rect.h), pygame.SRCALPHA)
+        pygame.draw.rect(bs, (*btn_color, self.final_btn_alpha), bs.get_rect(), border_radius=14)
+        pygame.draw.rect(bs, (255, 255, 255, self.final_btn_alpha), bs.get_rect(), 3, border_radius=14)
+        cb = self.font_mid.render("CLOSE GAME", True, (255, 255, 255))
+        cb.set_alpha(self.final_btn_alpha)
+        bs.blit(cb, cb.get_rect(center=(self.close_btn_rect.w // 2, self.close_btn_rect.h // 2)))
+        self.screen.blit(bs, self.close_btn_rect)
 
     def _draw_main_menu(self):
         self.screen.fill(COLOR_MENU_BG)
@@ -1142,6 +1343,7 @@ class Match3Game:
                 self.btn_hover = self.btn_rect.collidepoint(mx, my)
                 self.revive_hover = self.revive_btn_rect.collidepoint(mx, my)
                 self.next_btn_hover = self.next_btn_rect.collidepoint(mx, my) if (self.win and self.win_overlay_finished) else False
+                self.close_btn_hover = self.close_btn_rect.collidepoint(mx, my) if self.all_cleared else False
             else:
                 self._menu_hit_test(mx, my)
             for event in pygame.event.get():
@@ -1156,7 +1358,7 @@ class Match3Game:
                         else:
                             self.menu_state = "MENU"
                     elif event.key == pygame.K_r:
-                        if self.menu_state == "PLAY" and not self.win:
+                        if self.menu_state == "PLAY" and not self.win and not self.all_cleared:
                             self.handle_r_press()
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     self.handle_click(event.pos[0], event.pos[1])
