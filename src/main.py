@@ -33,6 +33,16 @@ BULLET_RADIUS = 6
 TRAIL_LENGTH = 5
 BULLET_DAMAGE = 3
 
+# ===== 连击倍率 =====
+COMBO_STEP = 0.5          # 每多一层下落连锁增加的倍率
+COMBO_MAX_MULT = 4.0      # 倍率上限
+COMBO_SHOW_TIME = 1.4     # 连击文字在结算后停留的秒数
+
+# ===== 护甲 / 弱点 =====
+WEAK_MULT = 2.0           # 弱点颜色子弹的伤害倍率
+ARMOR_BAR_COLOR = (70, 150, 255)
+WEAK_NAMES = ["RED", "YELLOW", "GREEN", "BLUE"]
+
 AD_SECONDS = 14
 
 # ===== 炸弹参数 =====
@@ -64,6 +74,30 @@ LEVELS = [
     dict(hp=240, speed=130, dash_mult=2.5, dash_cd=(2.0, 3.5), dodge_r=180, dodge_f=160, dash_t=0.56, block_int=3.5, time=100, shuffle=10),
     dict(hp=260, speed=110, dash_mult=2.2, dash_cd=(2.5, 4.0), dodge_r=160, dodge_f=140, dash_t=0.50, block_int=4.0, time=120, shuffle=10),
 ]
+
+# ===== 关卡额外机制（按 0 起的关卡索引）=====
+# armor：护甲值，子弹先扣护甲、溢出才扣血（不自动恢复）
+# weak：弱点颜色索引 0红/1黄/2绿/3蓝，命中该颜色子弹造成 WEAK_MULT 倍伤害
+# 未列出的关卡没有护甲和弱点，保持原玩法。
+LEVEL_EXTRA = {
+    3:  dict(weak=0),
+    4:  dict(weak=1),
+    5:  dict(armor=15, weak=2),
+    6:  dict(armor=20, weak=3),
+    7:  dict(armor=25, weak=0),
+    8:  dict(armor=30, weak=1),
+    9:  dict(armor=35, weak=2),
+    10: dict(armor=40, weak=3),
+    11: dict(armor=45, weak=0),
+    12: dict(armor=50, weak=1),
+    13: dict(armor=55, weak=2),
+    14: dict(armor=60, weak=3),
+    15: dict(armor=65, weak=0),
+    16: dict(armor=70, weak=1),
+    17: dict(armor=75, weak=2),
+    18: dict(armor=80, weak=3),
+    19: dict(armor=100, weak=0),
+}
 
 COLOR_BG = (15, 15, 25)
 COLOR_PANEL = (50, 50, 55)
@@ -149,10 +183,11 @@ def render_gradient_text(text, font, top_color, bottom_color):
 
 
 class Bullet:
-    def __init__(self, x, y, color):
+    def __init__(self, x, y, color, damage=BULLET_DAMAGE):
         self.x = x
         self.y = y
         self.color = color
+        self.damage = damage
         self.trail = []
         self.alive = True
 
@@ -354,9 +389,43 @@ class Boss:
         self.dash_vx = 0.0
         self.dash_vy = 0.0
 
-    def take_damage(self, dmg):
-        self.hp_target = max(0, self.hp_target - dmg)
+        # 护甲：子弹先扣护甲，打空后才扣血（不自动恢复）
+        self.armor_max = float(cfg.get("armor", 0))
+        self.armor_current = self.armor_max
+        # 弱点颜色索引（0~3），命中该颜色子弹造成 WEAK_MULT 倍伤害
+        self.weak_color = cfg.get("weak", None)
+        self.weak_flash = 0
+
+    def take_damage(self, dmg, color=None):
+        """结算一次命中。返回 weak/armor/hp/armor_broken 供飘字与特效使用。"""
+        weak_hit = False
+        if self.weak_color is not None and color == BULLET_COLORS[self.weak_color]:
+            dmg *= WEAK_MULT
+            weak_hit = True
+            self.weak_flash = 6
+
+        armor_absorbed = 0.0
+        armor_broken = False
+        if self.armor_current > 0:
+            armor_absorbed = min(self.armor_current, dmg)
+            self.armor_current -= armor_absorbed
+            dmg -= armor_absorbed
+            if self.armor_current <= 0.0001:
+                self.armor_current = 0.0
+                armor_broken = True
+
+        hp_damage = 0.0
+        if dmg > 0:
+            hp_damage = dmg
+            self.hp_target = max(0, self.hp_target - dmg)
+
         self.flash_frame = 3
+        return {
+            "weak": weak_hit,
+            "armor": armor_absorbed,
+            "hp": hp_damage,
+            "armor_broken": armor_broken,
+        }
 
     def _base_speed(self):
         ratio = self.hp_current / self.hp_max
@@ -381,6 +450,8 @@ class Boss:
         self.dash_timer = random.uniform(cd_min, cd_max)
 
     def update(self, dt, bullets):
+        if self.weak_flash > 0:
+            self.weak_flash -= 1
         if self.dash_active > 0:
             self.dash_active -= dt
             self.x += self.dash_vx * dt
@@ -458,6 +529,24 @@ class Boss:
         fw = HP_BAR_W * (self.hp_current / self.hp_max)
         if fw > 0:
             pygame.draw.rect(surf, self.hp_bar_color(), (bx, by, fw, HP_BAR_H), border_radius=4)
+
+        # 护甲条（血条下方）
+        if self.armor_max > 0:
+            ay = by + HP_BAR_H + 3
+            pygame.draw.rect(surf, COLOR_HP_BG, (bx, ay, HP_BAR_W, 5), border_radius=3)
+            aw = HP_BAR_W * (self.armor_current / self.armor_max)
+            if aw > 0:
+                pygame.draw.rect(surf, ARMOR_BAR_COLOR, (bx, ay, aw, 5), border_radius=3)
+
+        # 弱点颜色标记（血条右侧，呼吸缩放）
+        if self.weak_color is not None:
+            pulse = 1.0 + 0.15 * math.sin(pygame.time.get_ticks() / 200.0)
+            cx = bx + HP_BAR_W + 10
+            cy = by + HP_BAR_H / 2
+            r = int(6 * pulse)
+            pygame.draw.circle(surf, (255, 255, 255), (cx, cy), r + 2)
+            pygame.draw.circle(surf, BULLET_COLORS[self.weak_color], (cx, cy), r)
+
         if boss_img is not None:
             if self.flash_frame > 0:
                 fs = boss_img.copy()
@@ -468,6 +557,13 @@ class Boss:
         else:
             pygame.draw.rect(surf, COLOR_BOSS_FLASH if self.flash_frame > 0 else COLOR_BOSS,
                              (self.x, self.y, self.w, self.h), border_radius=8)
+
+        # 弱点命中时叠加弱点色闪光
+        if self.weak_flash > 0 and self.weak_color is not None:
+            alpha = int(110 * self.weak_flash / 6)
+            glow = pygame.Surface((self.w, self.h), pygame.SRCALPHA)
+            glow.fill((*BULLET_COLORS[self.weak_color], alpha))
+            surf.blit(glow, (self.x, self.y))
 
     def get_rect(self):
         return pygame.Rect(self.x, self.y, self.w, self.h)
@@ -561,7 +657,8 @@ class Match3Game:
 
     def start_level(self, idx):
         self.current_level = idx
-        cfg = LEVELS[idx]
+        cfg = dict(LEVELS[idx])
+        cfg.update(LEVEL_EXTRA.get(idx, {}))
         self.grid = [[None] * GRID_SIZE for _ in range(GRID_SIZE)]
         self.selected = None
         self.score = 0
@@ -570,6 +667,10 @@ class Match3Game:
         self.boss = Boss(cfg)
         self.bullets = []
         self.effects = []
+        self.floaters = []
+        self.combo = 0
+        self.combo_show = 0.0
+        self.combo_peak = 0.0
         self.time_left = cfg["time"]
         self.time_accum = 0.0
         self.game_over = False
@@ -606,6 +707,10 @@ class Match3Game:
         self.selected = None
         self.bullets = []
         self.effects = []
+        self.floaters = []
+        self.combo = 0
+        self.combo_show = 0.0
+        self.combo_peak = 0.0
         self.state = "IDLE"
         self.swap_pair = None
         self.shuffle_board()
@@ -725,16 +830,17 @@ class Match3Game:
         gx = (BOARD_WIDTH - aw) // 2
         return gx + aw + 5
 
-    def spawn_bullets_for_matches(self, matches):
+    def spawn_bullets_for_matches(self, matches, mult=1.0):
         sx = self.bullet_start_x()
         for r, c in matches:
             t = self.grid[r][c]
             if t is None or t.is_blocker or t.is_bomb:
                 continue
-            self.bullets.append(Bullet(sx, t.y + TILE_SIZE / 2, BULLET_COLORS[t.type_id]))
+            self.bullets.append(Bullet(sx, t.y + TILE_SIZE / 2, BULLET_COLORS[t.type_id],
+                                       damage=BULLET_DAMAGE * mult))
 
     # ===== 炸弹逻辑 =====
-    def trigger_adjacent_bombs(self, matched_cells):
+    def trigger_adjacent_bombs(self, matched_cells, mult=1.0):
         visited = set()
         bombs = []
         for (r, c) in matched_cells:
@@ -752,14 +858,14 @@ class Match3Game:
             if t is None or not t.is_bomb:
                 continue
             visited.add((r, c))
-            self.explode_bomb(r, c, visited)
+            self.explode_bomb(r, c, visited, mult)
 
-    def explode_bomb(self, r, c, visited):
+    def explode_bomb(self, r, c, visited, mult=1.0):
         bomb = self.grid[r][c]
         if bomb is None:
             return
         self.effects.append({"x": bomb.x + TILE_SIZE / 2, "y": bomb.y + TILE_SIZE / 2, "t": 0.0})
-        self.score += 30
+        self.score += int(30 * mult)
         sx = self.bullet_start_x()
         chain = []
         for dr in (-1, 0, 1):
@@ -774,19 +880,20 @@ class Match3Game:
                     t.hits_left = 0
                     t.flash_frame = 3
                     t.start_remove()
-                    self.score += 10
+                    self.score += int(10 * mult)
                     continue
                 if t.is_bomb and (nr, nc) != (r, c):
                     chain.append((nr, nc))
                     continue
                 t.start_remove()
-                self.bullets.append(Bullet(sx, t.y + TILE_SIZE / 2, BOMB_BULLET_COLOR))
-                self.score += 10
+                self.bullets.append(Bullet(sx, t.y + TILE_SIZE / 2, BOMB_BULLET_COLOR,
+                                           damage=BULLET_DAMAGE * mult))
+                self.score += int(10 * mult)
         for (nr, nc) in chain:
             if (nr, nc) in visited:
                 continue
             visited.add((nr, nc))
-            self.explode_bomb(nr, nc, visited)
+            self.explode_bomb(nr, nc, visited, mult)
 
     def play_video_fullscreen(self):
         if not os.path.exists(VIDEO_PATH):
@@ -940,6 +1047,7 @@ class Match3Game:
                 self.selected = tile
 
     def start_swap(self, t1, t2):
+        self.combo = 0
         self.state = "SWAP_ANIM"
         self.swap_pair = (t1, t2)
         r1, c1 = t1.row, t1.col
@@ -958,13 +1066,31 @@ class Match3Game:
         t1.start_move(r1, c1)
         t2.start_move(r2, c2)
 
+    def combo_multiplier(self):
+        """当前连击对应的伤害/得分倍率：第 1 层 x1，每多一层 +0.5，封顶。"""
+        return min(COMBO_MAX_MULT, 1.0 + COMBO_STEP * max(0, self.combo - 1))
+
+    def add_floater(self, text, pos, color, big=False):
+        """在 BOSS 附近生成一条上浮提示；相同文字短时间内去重，避免刷屏。"""
+        for f in self.floaters:
+            if f["text"] == text and f["t"] < 0.3:
+                return
+        self.floaters.append({
+            "text": text, "x": pos[0], "y": pos[1], "color": color,
+            "t": 0.0, "life": 0.9, "big": big,
+        })
+
     def resolve_matches(self, matches):
-        self.spawn_bullets_for_matches(matches)
+        self.combo += 1
+        mult = self.combo_multiplier()
+        self.combo_show = COMBO_SHOW_TIME
+        self.combo_peak = max(self.combo_peak, mult)
+        self.spawn_bullets_for_matches(matches, mult)
         self.damage_adjacent_blockers(matches)
-        self.score += len(matches) * 10
+        self.score += int(len(matches) * 10 * mult)
         for r, c in matches:
             self.grid[r][c].start_remove()
-        self.trigger_adjacent_bombs(matches)
+        self.trigger_adjacent_bombs(matches, mult)
         self.state = "REMOVE_ANIM"
 
     def check_matches(self):
@@ -1080,6 +1206,14 @@ class Match3Game:
             e["t"] += dt
         self.effects = [e for e in self.effects if e["t"] < 0.4]
 
+        for f in self.floaters:
+            f["t"] += dt
+            f["y"] -= 34 * dt
+        self.floaters = [f for f in self.floaters if f["t"] < f["life"]]
+
+        if self.combo_show > 0:
+            self.combo_show -= dt
+
         if not self.game_over:
             self.boss.update(dt, self.bullets)
             self.boss.blocker_timer += dt
@@ -1098,7 +1232,16 @@ class Match3Game:
             br = pygame.Rect(b.x - BULLET_RADIUS, b.y - BULLET_RADIUS, BULLET_RADIUS * 2, BULLET_RADIUS * 2)
             if br.colliderect(boss_rect):
                 b.alive = False
-                self.boss.take_damage(BULLET_DAMAGE)
+                result = self.boss.take_damage(b.damage, b.color)
+                cx = self.boss.x + self.boss.w / 2
+                if result["weak"]:
+                    self.add_floater(
+                        "WEAK!", (cx, self.boss.y - 16),
+                        BULLET_COLORS[self.boss.weak_color], big=True)
+                if result["armor_broken"]:
+                    self.add_floater(
+                        "ARMOR BROKEN", (cx, self.boss.y + self.boss.h + 16),
+                        ARMOR_BAR_COLOR, big=False)
         self.bullets = [b for b in self.bullets if b.alive]
 
         if self.state == "SWAP_ANIM":
@@ -1129,6 +1272,35 @@ class Match3Game:
             s = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
             pygame.draw.circle(s, (255, 140, 40, alpha), (r, r), r, 4)
             self.screen.blit(s, (e["x"] - r, e["y"] - r))
+
+    def draw_floaters(self):
+        for f in self.floaters:
+            p = f["t"] / f["life"]
+            alpha = int(255 * (1 - p))
+            font = self.font_mid if f["big"] else self.font_small
+            txt = font.render(f["text"], True, f["color"])
+            txt.set_alpha(alpha)
+            self.screen.blit(txt, txt.get_rect(center=(f["x"], f["y"])))
+
+    def draw_boss_status(self):
+        cx = (BOSS_AREA_LEFT + BOSS_AREA_RIGHT) / 2
+        # 弱点颜色提示
+        if self.boss.weak_color is not None:
+            txt = self.font_tiny.render(
+                f"WEAK: {WEAK_NAMES[self.boss.weak_color]}", True,
+                BULLET_COLORS[self.boss.weak_color])
+            self.screen.blit(txt, txt.get_rect(center=(cx, BOSS_AREA_BOTTOM + 14)))
+        # 连击倍率（combo>=2 才显示，带脉冲与淡出）
+        if self.combo >= 2 and self.combo_show > 0:
+            mult = self.combo_multiplier()
+            alpha = int(255 * min(1.0, self.combo_show / 0.4))
+            scale = 1.0 + 0.12 * math.sin(pygame.time.get_ticks() / 90.0)
+            txt = self.font_mid.render(f"COMBO x{mult:g}", True, (255, 220, 90))
+            txt.set_alpha(alpha)
+            w = max(1, int(txt.get_width() * scale))
+            h = max(1, int(txt.get_height() * scale))
+            txt = pygame.transform.smoothscale(txt, (w, h))
+            self.screen.blit(txt, txt.get_rect(center=(cx, BOSS_AREA_BOTTOM + 40)))
 
     def draw_hud(self):
         pygame.draw.rect(self.screen, COLOR_HUD, (0, 0, SCREEN_WIDTH, HUD_HEIGHT))
@@ -1165,6 +1337,8 @@ class Match3Game:
             for b in self.bullets:
                 b.draw(self.screen)
             self.draw_effects()
+            self.draw_floaters()
+            self.draw_boss_status()
 
             r_color = COLOR_BTN_DISABLED if self.shuffle_left <= 0 else (COLOR_BTN_HOVER if self.btn_hover else COLOR_BTN)
             pygame.draw.rect(self.screen, r_color, self.btn_rect, border_radius=10)
