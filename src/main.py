@@ -1,4 +1,5 @@
 import os
+import json
 import pygame
 import random
 import math
@@ -45,11 +46,259 @@ WEAK_NAMES = ["RED", "YELLOW", "GREEN", "BLUE"]
 
 AD_SECONDS = 14
 
+# ===== 多语言 =====
+# 顺序即右上角下拉的顺序；native 为该语言的母语名称
+LANGUAGES = [
+    ("zh", "中文"),
+    ("en", "English"),
+    ("ja", "日本語"),
+    ("ko", "한국어"),
+    ("es", "Español"),
+]
+DEFAULT_LANG = "zh"
+SETTINGS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.json")
+
+# 每种语言的字体候选（按顺序找第一个可用的）。
+# 中文/日文/韩文需要对应 CJK 字体，否则会显示方块。
+LANG_FONTS = {
+    "zh": ["Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "PingFang SC", "Arial"],
+    "ja": ["Yu Gothic", "Meiryo", "Microsoft YaHei", "Noto Sans CJK JP", "Arial"],
+    "ko": ["Malgun Gothic", "Microsoft YaHei", "Noto Sans CJK KR", "Arial"],
+    "es": ["Arial", "Microsoft YaHei", "Noto Sans"],
+    "en": ["Arial", "Microsoft YaHei", "Noto Sans"],
+}
+
+I18N = {
+    "zh": {
+        "menu_title": "游戏菜单",
+        "menu_continue": "继续游戏",
+        "menu_levels": "选择关卡",
+        "menu_quit": "退出游戏",
+        "level_select_title": "选择关卡",
+        "back": "返回",
+        "score": "得分：{n}",
+        "level": "第 {cur}/{total} 关",
+        "items": "道具",
+        "item_bomb": "炸弹",
+        "item_clear": "清除",
+        "item_time": "加时",
+        "shuffle": "打乱 x{n}",
+        "bomb_tip": "在炸弹旁消除即可引爆",
+        "aim_hint": "点击格子（Esc 取消）",
+        "invalid": "无效",
+        "time_bonus": "+{n}秒",
+        "weak": "弱点！",
+        "weak_label": "弱点：{color}",
+        "armor_broken": "护甲破碎",
+        "combo": "连击 x{mult}",
+        "time_up": "时间到",
+        "watch_ad": "观看广告",
+        "ad_continue": "看广告继续（保留 BOSS 血量）",
+        "esc_menu": "按 Esc 返回菜单",
+        "you_win": "胜利",
+        "next_level": "下一关",
+        "finish": "完成",
+        "final_title": "全部关卡通关！",
+        "final_sub": "你击败了全部 {n} 个 BOSS。",
+        "final_score": "最终得分：{n}",
+        "thanks": "感谢游玩！",
+        "close_game": "关闭游戏",
+        "ad_countdown": "广告 {n:02d}",
+        "ad_skip": "广告不可跳过",
+        "color_red": "红",
+        "color_yellow": "黄",
+        "color_green": "绿",
+        "color_blue": "蓝",
+    },
+    "en": {
+        "menu_title": "GAME MENU",
+        "menu_continue": "CONTINUE",
+        "menu_levels": "SELECT LEVEL",
+        "menu_quit": "QUIT",
+        "level_select_title": "SELECT LEVEL",
+        "back": "BACK",
+        "score": "Score: {n}",
+        "level": "Level {cur}/{total}",
+        "items": "ITEMS",
+        "item_bomb": "BOMB",
+        "item_clear": "CLEAR",
+        "item_time": "TIME+",
+        "shuffle": "Shuffle x{n}",
+        "bomb_tip": "Bomb: match next to it",
+        "aim_hint": "Click a tile (Esc)",
+        "invalid": "INVALID",
+        "time_bonus": "+{n}s",
+        "weak": "WEAK!",
+        "weak_label": "WEAK: {color}",
+        "armor_broken": "ARMOR BROKEN",
+        "combo": "COMBO x{mult}",
+        "time_up": "TIME UP",
+        "watch_ad": "Watch Ad",
+        "ad_continue": "Watch ad to continue (keep boss HP)",
+        "esc_menu": "Press ESC for menu",
+        "you_win": "YOU WIN",
+        "next_level": "NEXT LEVEL",
+        "finish": "FINISH",
+        "final_title": "ALL LEVELS CLEARED!",
+        "final_sub": "All {n} bosses have been defeated.",
+        "final_score": "Final Score: {n}",
+        "thanks": "Thanks for playing!",
+        "close_game": "CLOSE GAME",
+        "ad_countdown": "Ad  {n:02d}",
+        "ad_skip": "Ad cannot be skipped",
+        "color_red": "RED",
+        "color_yellow": "YELLOW",
+        "color_green": "GREEN",
+        "color_blue": "BLUE",
+    },
+    "ja": {
+        "menu_title": "ゲームメニュー",
+        "menu_continue": "続ける",
+        "menu_levels": "ステージ選択",
+        "menu_quit": "終了",
+        "level_select_title": "ステージ選択",
+        "back": "戻る",
+        "score": "スコア：{n}",
+        "level": "{cur}/{total} ステージ",
+        "items": "アイテム",
+        "item_bomb": "爆弾",
+        "item_clear": "消去",
+        "item_time": "時間+",
+        "shuffle": "シャッフル x{n}",
+        "bomb_tip": "爆弾の隣でマッチすると爆発",
+        "aim_hint": "マスをクリック (Esc)",
+        "invalid": "無効",
+        "time_bonus": "+{n}秒",
+        "weak": "弱点！",
+        "weak_label": "弱点：{color}",
+        "armor_broken": "装甲破壊",
+        "combo": "コンボ x{mult}",
+        "time_up": "時間切れ",
+        "watch_ad": "広告を見る",
+        "ad_continue": "広告を見て続行（BOSS の体力を維持）",
+        "esc_menu": "Esc でメニューへ",
+        "you_win": "勝利",
+        "next_level": "次のステージ",
+        "finish": "完了",
+        "final_title": "全ステージクリア！",
+        "final_sub": "{n} 体の BOSS を倒しました。",
+        "final_score": "最終スコア：{n}",
+        "thanks": "遊んでくれてありがとう！",
+        "close_game": "ゲームを閉じる",
+        "ad_countdown": "広告 {n:02d}",
+        "ad_skip": "広告はスキップできません",
+        "color_red": "赤",
+        "color_yellow": "黄",
+        "color_green": "緑",
+        "color_blue": "青",
+    },
+    "ko": {
+        "menu_title": "게임 메뉴",
+        "menu_continue": "계속하기",
+        "menu_levels": "레벨 선택",
+        "menu_quit": "종료",
+        "level_select_title": "레벨 선택",
+        "back": "뒤로",
+        "score": "점수: {n}",
+        "level": "{cur}/{total} 레벨",
+        "items": "아이템",
+        "item_bomb": "폭탄",
+        "item_clear": "제거",
+        "item_time": "시간+",
+        "shuffle": "섞기 x{n}",
+        "bomb_tip": "폭탄 옆에서 매치하면 폭발",
+        "aim_hint": "칸 클릭 (Esc)",
+        "invalid": "무효",
+        "time_bonus": "+{n}초",
+        "weak": "약점!",
+        "weak_label": "약점: {color}",
+        "armor_broken": "방어구 파괴",
+        "combo": "콤보 x{mult}",
+        "time_up": "시간 종료",
+        "watch_ad": "광고 보기",
+        "ad_continue": "광고를 보고 계속 (BOSS 체력 유지)",
+        "esc_menu": "Esc로 메뉴로",
+        "you_win": "승리",
+        "next_level": "다음 레벨",
+        "finish": "완료",
+        "final_title": "모든 레벨 클리어!",
+        "final_sub": "BOSS {n}명을 모두 격파했습니다.",
+        "final_score": "최종 점수: {n}",
+        "thanks": "플레이해 주셔서 감사합니다!",
+        "close_game": "게임 닫기",
+        "ad_countdown": "광고 {n:02d}",
+        "ad_skip": "광고를 건너뛸 수 없습니다",
+        "color_red": "빨강",
+        "color_yellow": "노랑",
+        "color_green": "초록",
+        "color_blue": "파랑",
+    },
+    "es": {
+        "menu_title": "MENÚ DEL JUEGO",
+        "menu_continue": "CONTINUAR",
+        "menu_levels": "SELECCIONAR NIVEL",
+        "menu_quit": "SALIR",
+        "level_select_title": "SELECCIONAR NIVEL",
+        "back": "VOLVER",
+        "score": "Puntos: {n}",
+        "level": "Nivel {cur}/{total}",
+        "items": "OBJETOS",
+        "item_bomb": "BOMBA",
+        "item_clear": "BORRAR",
+        "item_time": "TIEMPO+",
+        "shuffle": "Mezclar x{n}",
+        "bomb_tip": "Bomba: haz match junto a ella",
+        "aim_hint": "Clic en casilla (Esc)",
+        "invalid": "INVÁLIDO",
+        "time_bonus": "+{n}s",
+        "weak": "¡DÉBIL!",
+        "weak_label": "Débil: {color}",
+        "armor_broken": "ARMADURA ROTA",
+        "combo": "COMBO x{mult}",
+        "time_up": "TIEMPO AGOTADO",
+        "watch_ad": "Ver anuncio",
+        "ad_continue": "Ver anuncio para continuar (conserva la vida del BOSS)",
+        "esc_menu": "Pulsa ESC para el menú",
+        "you_win": "¡GANASTE!",
+        "next_level": "SIGUIENTE NIVEL",
+        "finish": "FINALIZAR",
+        "final_title": "¡TODOS LOS NIVELES SUPERADOS!",
+        "final_sub": "Has derrotado a los {n} jefes.",
+        "final_score": "Puntuación final: {n}",
+        "thanks": "¡Gracias por jugar!",
+        "close_game": "CERRAR JUEGO",
+        "ad_countdown": "Anuncio {n:02d}",
+        "ad_skip": "El anuncio no se puede saltar",
+        "color_red": "Rojo",
+        "color_yellow": "Amarillo",
+        "color_green": "Verde",
+        "color_blue": "Azul",
+    },
+}
+
 # ===== 炸弹参数 =====
 BOMB_TYPE = 4          # 第五种方块：炸弹
 BOMB_CHANCE = 0.10     # 新方块生成时成为炸弹的概率
 MAX_BOMBS = 3          # 场上同时存在的炸弹上限
 BOMB_BULLET_COLOR = (255, 140, 40)
+
+# ===== 右侧道具栏 =====
+# bomb：引爆目标格周围 3x3（可炸障碍、可连锁炸弹）
+# clear：直接清除一个普通水果（不能清障碍/炸弹）
+# time：立即增加倒计时
+# count 为每关初始数量；可在 LEVELS 或 LEVEL_EXTRA 中用 "items": {"bomb": n, ...} 覆盖
+ITEM_DEFS = [
+    {"id": "bomb",  "name": "item_bomb",  "icon": "B", "color": (255, 140, 40), "desc": "Blast 3x3", "count": 2},
+    {"id": "clear", "name": "item_clear", "icon": "X", "color": (110, 215, 255), "desc": "Remove 1 fruit", "count": 3},
+    {"id": "time",  "name": "item_time",  "icon": "+", "color": (120, 240, 160), "desc": "+15 seconds", "count": 2},
+]
+TIME_ITEM_BONUS = 15
+ITEM_BTN_W = 240
+ITEM_BTN_H = 58
+ITEM_BTN_GAP = 12
+ITEM_PANEL_X = 700 + (EXTRA_PANEL_W - ITEM_BTN_W) // 2
+ITEM_TITLE_Y = HUD_HEIGHT + 126
+ITEM_FIRST_Y = HUD_HEIGHT + 150
 
 # ===== 20 关难度递进 =====
 LEVELS = [
@@ -573,11 +822,14 @@ class Match3Game:
     def __init__(self):
         self.screen = screen
         self.clock = pygame.time.Clock()
-        self.font_small = pygame.font.SysFont("Arial", 20, bold=True)
-        self.font_tiny = pygame.font.SysFont("Arial", 14, bold=True)
-        self.font_big = pygame.font.SysFont("Arial", 48, bold=True)
-        self.font_mid = pygame.font.SysFont("Arial", 26, bold=True)
-        self.font_huge = pygame.font.SysFont("Arial", 58, bold=True)
+
+        # ===== 多语言 =====
+        self.lang = self.load_lang()
+        self.lang_open = False
+        self.lang_hover = None
+        self.lang_btn_rect = pygame.Rect(SCREEN_WIDTH - 118, 12, 108, 34)
+        self.lang_drop_rects = []
+        self.build_fonts()
 
         self.unlocked = [True] + [False] * (len(LEVELS) - 1)
         self.current_level = 0
@@ -602,6 +854,17 @@ class Match3Game:
         self.btn_hover = False
         self.revive_btn_rect = pygame.Rect(SCREEN_WIDTH // 2 - 110, SCREEN_HEIGHT - 130, 220, 56)
         self.revive_hover = False
+
+        # ===== 右侧道具栏 =====
+        self.items = {}
+        self.item_mode = None        # None / "bomb" / "clear"（瞄准模式）
+        self.item_hover = None
+        self.mouse_pos = (0, 0)
+        self.item_rects = []
+        for i, d in enumerate(ITEM_DEFS):
+            self.item_rects.append(pygame.Rect(
+                ITEM_PANEL_X, ITEM_FIRST_Y + i * (ITEM_BTN_H + ITEM_BTN_GAP),
+                ITEM_BTN_W, ITEM_BTN_H))
 
         self.win_overlay_y = -SCREEN_HEIGHT
         self.win_overlay_speed = 1400
@@ -655,6 +918,115 @@ class Match3Game:
             return BOMB_TYPE
         return random.randint(0, 3)
 
+    # ===== 多语言 =====
+    def load_lang(self):
+        try:
+            with open(SETTINGS_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            code = data.get("lang", DEFAULT_LANG)
+            if code in dict(LANGUAGES):
+                return code
+        except Exception:
+            pass
+        return DEFAULT_LANG
+
+    def save_lang(self):
+        try:
+            with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
+                json.dump({"lang": self.lang}, f, ensure_ascii=False)
+        except Exception:
+            pass
+
+    def build_fonts(self):
+        names = ",".join(LANG_FONTS.get(self.lang, LANG_FONTS["en"]))
+        self.font_small = pygame.font.SysFont(names, 20, bold=True)
+        self.font_tiny = pygame.font.SysFont(names, 14, bold=True)
+        self.font_big = pygame.font.SysFont(names, 48, bold=True)
+        self.font_mid = pygame.font.SysFont(names, 26, bold=True)
+        self.font_huge = pygame.font.SysFont(names, 58, bold=True)
+        self.font_lang = pygame.font.SysFont(names, 16, bold=True)
+
+    def t(self, key, **kw):
+        table = I18N.get(self.lang, I18N[DEFAULT_LANG])
+        s = table.get(key, I18N[DEFAULT_LANG].get(key, key))
+        if kw:
+            try:
+                s = s.format(**kw)
+            except Exception:
+                pass
+        return s
+
+    def color_name(self, ci):
+        return self.t("color_red", ) if ci == 0 else self.t(
+            "color_yellow") if ci == 1 else self.t(
+            "color_green") if ci == 2 else self.t("color_blue")
+
+    def set_lang(self, code):
+        if code not in dict(LANGUAGES):
+            return
+        self.lang = code
+        self.lang_open = False
+        self.build_fonts()
+        self.save_lang()
+
+    def _lang_drop_rects(self):
+        rects = []
+        x, y, w = self.lang_btn_rect.x, self.lang_btn_rect.bottom + 4, self.lang_btn_rect.width
+        for i, (code, native) in enumerate(LANGUAGES):
+            rects.append(pygame.Rect(x, y + i * 34, w, 32))
+        return rects
+
+    def handle_language_click(self, pos):
+        """处理右上角语言选择器；命中则返回 True（事件已消费）。"""
+        if self.lang_open:
+            for i, rect in enumerate(self._lang_drop_rects()):
+                if rect.collidepoint(pos):
+                    self.set_lang(LANGUAGES[i][0])
+                    return True
+            if self.lang_btn_rect.collidepoint(pos):
+                self.lang_open = False
+                return True
+            self.lang_open = False
+            return True
+        if self.lang_btn_rect.collidepoint(pos):
+            self.lang_open = True
+            return True
+        return False
+
+    def draw_language(self):
+        r = self.lang_btn_rect
+        hover = r.collidepoint(pygame.mouse.get_pos())
+        bg = (60, 66, 82) if hover else (44, 49, 64)
+        pygame.draw.rect(self.screen, bg, r, border_radius=8)
+        pygame.draw.rect(self.screen, (110, 120, 150), r, 1, border_radius=8)
+        native = dict(LANGUAGES).get(self.lang, self.lang)
+        txt = self.font_lang.render(native, True, (235, 238, 248))
+        self.screen.blit(txt, (r.x + 10, r.y + (r.height - txt.get_height()) // 2))
+        # 下拉箭头
+        ax = r.right - 16
+        ay = r.centery
+        if self.lang_open:
+            pygame.draw.polygon(self.screen, (220, 225, 240),
+                                [(ax - 5, ay + 3), (ax + 5, ay + 3), (ax, ay - 4)])
+        else:
+            pygame.draw.polygon(self.screen, (220, 225, 240),
+                                [(ax - 5, ay - 3), (ax + 5, ay - 3), (ax, ay + 4)])
+        if self.lang_open:
+            rects = self._lang_drop_rects()
+            for i, (code, name) in enumerate(LANGUAGES):
+                rr = rects[i]
+                hov = rr.collidepoint(pygame.mouse.get_pos())
+                base = (58, 64, 82) if hov else (40, 45, 60)
+                if code == self.lang:
+                    base = (74, 92, 130)
+                pygame.draw.rect(self.screen, base, rr, border_radius=6)
+                pygame.draw.rect(self.screen, (110, 120, 150), rr, 1, border_radius=6)
+                tt = self.font_lang.render(name, True, (240, 243, 252))
+                self.screen.blit(tt, (rr.x + 10, rr.y + (rr.height - tt.get_height()) // 2))
+                if code == self.lang:
+                    pygame.draw.circle(self.screen, (120, 220, 150),
+                                       (rr.right - 14, rr.centery), 4)
+
     def start_level(self, idx):
         self.current_level = idx
         cfg = dict(LEVELS[idx])
@@ -678,6 +1050,14 @@ class Match3Game:
 
         self.shuffle_total = cfg["shuffle"]
         self.shuffle_left = cfg["shuffle"]
+
+        # 道具：默认数量，可用本关 items 配置覆盖
+        self.item_mode = None
+        self.item_hover = None
+        self.items = {}
+        item_overrides = cfg.get("items", {})
+        for d in ITEM_DEFS:
+            self.items[d["id"]] = int(item_overrides.get(d["id"], d["count"]))
 
         self.win_overlay_y = -SCREEN_HEIGHT
         self.win_overlay_finished = False
@@ -713,6 +1093,7 @@ class Match3Game:
         self.combo_peak = 0.0
         self.state = "IDLE"
         self.swap_pair = None
+        self.item_mode = None
         self.shuffle_board()
 
     def init_grid(self):
@@ -866,6 +1247,14 @@ class Match3Game:
             return
         self.effects.append({"x": bomb.x + TILE_SIZE / 2, "y": bomb.y + TILE_SIZE / 2, "t": 0.0})
         self.score += int(30 * mult)
+        # 爆炸中心自身也要清除（原匹配流程里通常已标记，这里幂等兜底；
+        # 道具引爆和连锁炸弹递归时尤其需要）
+        if not bomb.to_remove:
+            if bomb.is_blocker:
+                bomb.hits_left = 0
+                bomb.flash_frame = 3
+                self.score += int(10 * mult)
+            bomb.start_remove()
         sx = self.bullet_start_x()
         chain = []
         for dr in (-1, 0, 1):
@@ -939,13 +1328,13 @@ class Match3Game:
                     remaining = 0
                     finished = True
 
-            ctext = self.font_big.render(f"Ad  {remaining:02d}", True, (255, 255, 255))
+            ctext = self.font_big.render(self.t("ad_countdown", n=remaining), True, (255, 255, 255))
             bg = pygame.Surface((ctext.get_width() + 30, ctext.get_height() + 16), pygame.SRCALPHA)
             bg.fill((0, 0, 0, 160))
             self.screen.blit(bg, (20, 20))
             self.screen.blit(ctext, (35, 28))
 
-            tip = self.font_small.render("Ad cannot be skipped", True, (220, 220, 220))
+            tip = self.font_small.render(self.t("ad_skip"), True, (220, 220, 220))
             self.screen.blit(tip, tip.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 30)))
 
             pygame.display.flip()
@@ -966,10 +1355,59 @@ class Match3Game:
             if (now - last_tick) / 1000.0 >= 1.0:
                 last_tick = now
                 remaining -= 1
-            ctext = self.font_big.render(f"Ad  {remaining:02d}", True, (255, 255, 255))
+            ctext = self.font_big.render(self.t("ad_countdown", n=remaining), True, (255, 255, 255))
             self.screen.blit(ctext, ctext.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)))
             pygame.display.flip()
             self.clock.tick(30)
+
+    # ===== 右侧道具 =====
+    def select_item(self, item_id):
+        if self.game_over or self.win or self.all_cleared:
+            return
+        if self.items.get(item_id, 0) <= 0:
+            return
+        if item_id == "time":
+            self.use_time_item()
+            return
+        # 选格类道具只在棋盘静止时进入瞄准
+        if self.state != "IDLE":
+            return
+        self.selected = None
+        self.item_mode = None if self.item_mode == item_id else item_id
+
+    def use_time_item(self):
+        self.items["time"] -= 1
+        self.time_left += TIME_ITEM_BONUS
+        self.add_floater(self.t("time_bonus", n=TIME_ITEM_BONUS),
+                         (SCREEN_WIDTH // 2, HUD_HEIGHT + 34),
+                         (120, 240, 160), big=True)
+
+    def use_item_on_tile(self, tile):
+        """瞄准模式下点击棋盘格；返回是否成功消耗道具。"""
+        item_id = self.item_mode
+        if item_id is None or tile is None or tile.to_remove:
+            return False
+
+        if item_id == "bomb":
+            self.items["bomb"] -= 1
+            self.item_mode = None
+            self.explode_bomb(tile.row, tile.col, set(), 1.0)
+            self.state = "REMOVE_ANIM"
+            return True
+
+        if item_id == "clear":
+            if tile.is_blocker or tile.is_bomb:
+                self.add_floater(self.t("invalid"),
+                                 (tile.x + TILE_SIZE / 2, tile.y - 10),
+                                 (255, 120, 120))
+                return False
+            self.items["clear"] -= 1
+            self.item_mode = None
+            tile.start_remove()
+            self.state = "REMOVE_ANIM"
+            return True
+
+        return False
 
     def handle_r_press(self):
         if self.game_over:
@@ -984,6 +1422,9 @@ class Match3Game:
             self.shuffle_board()
 
     def handle_click(self, x, y):
+        # 右上角语言选择器优先（任何界面都可切换）
+        if self.handle_language_click((x, y)):
+            return
         if self.menu_state == "MENU":
             for rect, action in self.menu_buttons:
                 if rect.collidepoint(x, y):
@@ -1028,10 +1469,23 @@ class Match3Game:
             return
         if self.win or self.state != "IDLE":
             return
+        for i, d in enumerate(ITEM_DEFS):
+            if self.item_rects[i].collidepoint(x, y):
+                self.select_item(d["id"])
+                return
         if self.btn_rect.collidepoint(x, y):
             self.handle_r_press()
             return
         tile = self.get_tile_at(x, y)
+
+        # 道具瞄准模式优先：炸弹可点炸弹/障碍，清除由内部判断合法性
+        if self.item_mode is not None:
+            if tile is not None:
+                self.use_item_on_tile(tile)
+            else:
+                self.item_mode = None
+            return
+
         if tile is None or tile.is_blocker or tile.is_bomb:
             self.selected = None
             return
@@ -1236,11 +1690,11 @@ class Match3Game:
                 cx = self.boss.x + self.boss.w / 2
                 if result["weak"]:
                     self.add_floater(
-                        "WEAK!", (cx, self.boss.y - 16),
+                        self.t("weak"), (cx, self.boss.y - 16),
                         BULLET_COLORS[self.boss.weak_color], big=True)
                 if result["armor_broken"]:
                     self.add_floater(
-                        "ARMOR BROKEN", (cx, self.boss.y + self.boss.h + 16),
+                        self.t("armor_broken"), (cx, self.boss.y + self.boss.h + 16),
                         ARMOR_BAR_COLOR, big=False)
         self.bullets = [b for b in self.bullets if b.alive]
 
@@ -1287,7 +1741,7 @@ class Match3Game:
         # 弱点颜色提示
         if self.boss.weak_color is not None:
             txt = self.font_tiny.render(
-                f"WEAK: {WEAK_NAMES[self.boss.weak_color]}", True,
+                self.t("weak_label", color=self.color_name(self.boss.weak_color)), True,
                 BULLET_COLORS[self.boss.weak_color])
             self.screen.blit(txt, txt.get_rect(center=(cx, BOSS_AREA_BOTTOM + 14)))
         # 连击倍率（combo>=2 才显示，带脉冲与淡出）
@@ -1295,7 +1749,7 @@ class Match3Game:
             mult = self.combo_multiplier()
             alpha = int(255 * min(1.0, self.combo_show / 0.4))
             scale = 1.0 + 0.12 * math.sin(pygame.time.get_ticks() / 90.0)
-            txt = self.font_mid.render(f"COMBO x{mult:g}", True, (255, 220, 90))
+            txt = self.font_mid.render(self.t("combo", mult=f"{mult:g}"), True, (255, 220, 90))
             txt.set_alpha(alpha)
             w = max(1, int(txt.get_width() * scale))
             h = max(1, int(txt.get_height() * scale))
@@ -1308,10 +1762,98 @@ class Match3Game:
         tc = (255, 80, 80) if self.time_left <= 10 else (255, 255, 255)
         ts = self.font_big.render(f"{self.time_left}", True, tc)
         self.screen.blit(ts, ts.get_rect(center=(SCREEN_WIDTH // 2, HUD_HEIGHT // 2)))
-        self.screen.blit(self.font_small.render(f"Score: {self.score}", True, (255, 255, 255)),
+        self.screen.blit(self.font_small.render(self.t("score", n=self.score), True, (255, 255, 255)),
                          (20, HUD_HEIGHT // 2 - 10))
-        self.screen.blit(self.font_small.render(f"Level {self.current_level + 1}/{len(LEVELS)}", True, (255, 220, 120)),
-                         (SCREEN_WIDTH - 180, HUD_HEIGHT // 2 - 10))
+        lv = self.font_small.render(
+            self.t("level", cur=self.current_level + 1, total=len(LEVELS)), True, (255, 220, 120))
+        self.screen.blit(lv, lv.get_rect(right=SCREEN_WIDTH - 132,
+                                         centery=HUD_HEIGHT // 2 - 10))
+
+    def draw_items(self):
+        title = self.font_small.render(self.t("items"), True, (225, 225, 235))
+        self.screen.blit(title, (ITEM_PANEL_X, ITEM_FIRST_Y - 28))
+
+        if not hasattr(self, "_bomb_icon"):
+            self._bomb_icon = None
+            if bomb_img is not None:
+                try:
+                    self._bomb_icon = pygame.transform.smoothscale(bomb_img, (34, 34))
+                except Exception:
+                    self._bomb_icon = None
+
+        for i, d in enumerate(ITEM_DEFS):
+            rect = self.item_rects[i]
+            count = self.items.get(d["id"], 0)
+            enabled = count > 0 and self.state == "IDLE" and not self.game_over and not self.win
+            selected = self.item_mode == d["id"]
+            hover = self.item_hover == i and enabled
+
+            if selected:
+                bg = (255, 186, 74)
+            elif hover:
+                bg = COLOR_BTN_HOVER
+            elif enabled:
+                bg = COLOR_BTN
+            else:
+                bg = COLOR_BTN_DISABLED
+            pygame.draw.rect(self.screen, bg, rect, border_radius=10)
+            border = (255, 255, 255) if selected else (96, 96, 118)
+            pygame.draw.rect(self.screen, border, rect, 2, border_radius=10)
+
+            cx, cy = rect.x + 28, rect.centery
+            if d["id"] == "bomb":
+                if self._bomb_icon is not None:
+                    self.screen.blit(self._bomb_icon,
+                                     self._bomb_icon.get_rect(center=(cx, cy)))
+                else:
+                    pygame.draw.circle(self.screen, (55, 55, 68), (cx, cy), 15)
+                    pygame.draw.circle(self.screen, (255, 180, 80), (cx + 6, cy - 8), 4)
+            elif d["id"] == "clear":
+                pygame.draw.circle(self.screen, (120, 205, 130), (cx, cy), 15)
+                pygame.draw.line(self.screen, (255, 255, 255),
+                                 (cx - 7, cy - 7), (cx + 7, cy + 7), 3)
+                pygame.draw.line(self.screen, (255, 255, 255),
+                                 (cx + 7, cy - 7), (cx - 7, cy + 7), 3)
+            else:
+                pygame.draw.circle(self.screen, (120, 170, 235), (cx, cy), 15, 3)
+                pygame.draw.line(self.screen, (255, 255, 255),
+                                 (cx, cy), (cx, cy - 8), 2)
+                pygame.draw.line(self.screen, (255, 255, 255),
+                                 (cx, cy), (cx + 7, cy + 3), 2)
+
+            name_col = (255, 255, 255) if enabled else (150, 150, 162)
+            name = self.font_tiny.render(self.t(d["name"]), True, name_col)
+            self.screen.blit(name, (rect.x + 54, rect.y + 9))
+            cnt_col = (255, 226, 150) if count > 0 else (140, 140, 152)
+            cnt = self.font_small.render(f"x{count}", True, cnt_col)
+            self.screen.blit(cnt, (rect.x + 54, rect.y + 32))
+            key = self.font_tiny.render(str(i + 1), True, (190, 190, 205))
+            self.screen.blit(key, (rect.right - 18, rect.y + 7))
+
+        # 瞄准提示 + 悬停范围
+        if self.item_mode is not None:
+            msg = self.t("aim_hint")
+            s = self.font_tiny.render(msg, True, (255, 220, 150))
+            self.screen.blit(s, (ITEM_PANEL_X,
+                                 ITEM_FIRST_Y + 3 * (ITEM_BTN_H + ITEM_BTN_GAP) + 8))
+            tile = self.get_tile_at(self.mouse_pos[0], self.mouse_pos[1])
+            if tile is not None:
+                if self.item_mode == "bomb":
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            rr, cc = tile.row + dr, tile.col + dc
+                            if 0 <= rr < GRID_SIZE and 0 <= cc < GRID_SIZE:
+                                t = self.grid[rr][cc]
+                                if t is not None:
+                                    pygame.draw.rect(
+                                        self.screen, (255, 96, 96),
+                                        pygame.Rect(t.x, t.y, TILE_SIZE, TILE_SIZE),
+                                        3, border_radius=8)
+                else:
+                    pygame.draw.rect(
+                        self.screen, (255, 255, 255),
+                        pygame.Rect(tile.x, tile.y, TILE_SIZE, TILE_SIZE),
+                        3, border_radius=8)
 
     def draw(self):
         self.screen.fill(COLOR_BG)
@@ -1345,27 +1887,30 @@ class Match3Game:
             pygame.draw.rect(self.screen, (255, 255, 255), self.btn_rect, 2, border_radius=10)
             bt = self.font_small.render("R", True, (255, 255, 255))
             self.screen.blit(bt, bt.get_rect(center=self.btn_rect.center))
-            hint = self.font_small.render(f"Shuffle x{self.shuffle_left}", True, (200, 200, 200))
+            hint = self.font_small.render(self.t("shuffle", n=self.shuffle_left), True, (200, 200, 200))
             self.screen.blit(hint, hint.get_rect(center=(self.btn_rect.centerx, self.btn_rect.bottom + 18)))
 
-            tip = self.font_tiny.render("Bomb: match next to it", True, (170, 170, 180))
-            self.screen.blit(tip, tip.get_rect(center=(850, SCREEN_HEIGHT - 25)))
+            self.draw_items()
+
+            if self.item_mode is None:
+                tip = self.font_tiny.render(self.t("bomb_tip"), True, (170, 170, 180))
+                self.screen.blit(tip, tip.get_rect(center=(850, SCREEN_HEIGHT - 25)))
 
             if self.game_over:
                 ov = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
                 ov.fill((0, 0, 0, 170))
                 self.screen.blit(ov, (0, 0))
-                m = self.font_big.render("TIME UP", True, (255, 100, 100))
+                m = self.font_big.render(self.t("time_up"), True, (255, 100, 100))
                 self.screen.blit(m, m.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 60)))
                 pygame.draw.rect(self.screen,
                                  COLOR_BTN_HOVER if self.revive_hover else COLOR_BTN,
                                  self.revive_btn_rect, border_radius=12)
                 pygame.draw.rect(self.screen, (255, 255, 255), self.revive_btn_rect, 2, border_radius=12)
-                rb = self.font_mid.render("R  Watch Ad", True, (255, 255, 255))
+                rb = self.font_mid.render(f"R  {self.t('watch_ad')}", True, (255, 255, 255))
                 self.screen.blit(rb, rb.get_rect(center=self.revive_btn_rect.center))
-                s = self.font_small.render("Watch ad to continue (keep boss HP)", True, (200, 200, 200))
+                s = self.font_small.render(self.t("ad_continue"), True, (200, 200, 200))
                 self.screen.blit(s, s.get_rect(center=(SCREEN_WIDTH // 2, self.revive_btn_rect.bottom + 24)))
-                s2 = self.font_small.render("Press ESC for menu", True, (200, 200, 200))
+                s2 = self.font_small.render(self.t("esc_menu"), True, (200, 200, 200))
                 self.screen.blit(s2, s2.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 40)))
 
             if self.win:
@@ -1374,7 +1919,7 @@ class Match3Game:
                 self.screen.blit(black_sheet, (0, self.win_overlay_y))
 
                 if self.win_overlay_finished:
-                    title = self.font_big.render("YOU WIN", True, (255, 215, 0))
+                    title = self.font_big.render(self.t("you_win"), True, (255, 215, 0))
                     title.set_alpha(self.win_text_alpha)
                     self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 40)))
 
@@ -1384,7 +1929,7 @@ class Match3Game:
                     pygame.draw.rect(btn_surface, (255, 255, 255, self.win_btn_alpha), btn_surface.get_rect(), 3, border_radius=14)
                     # 最后一关的按钮改成 FINISH，提示这是终点
                     is_last = (self.current_level == len(LEVELS) - 1)
-                    label = "FINISH" if is_last else "NEXT LEVEL"
+                    label = self.t("finish") if is_last else self.t("next_level")
                     nb = self.font_mid.render(label, True, (255, 255, 255))
                     nb.set_alpha(self.win_btn_alpha)
                     btn_surface.blit(nb, nb.get_rect(center=(self.next_btn_rect.w // 2, self.next_btn_rect.h // 2)))
@@ -1398,6 +1943,7 @@ class Match3Game:
             self._draw_main_menu()
         else:
             self._draw_level_select()
+        self.draw_language()
         pygame.display.flip()
 
     def draw_final_screen(self):
@@ -1418,25 +1964,25 @@ class Match3Game:
 
         # 渐变标题 + 轻微脉动
         pulse = 1.0 + 0.03 * math.sin(self.final_time * 2.2)
-        title = render_gradient_text("ALL LEVELS CLEARED!", self.font_huge, (255, 248, 190), (255, 165, 30))
+        title = render_gradient_text(self.t("final_title"), self.font_huge, (255, 248, 190), (255, 165, 30))
         tw = max(1, int(title.get_width() * pulse))
         th = max(1, int(title.get_height() * pulse))
         title = pygame.transform.smoothscale(title, (tw, th))
         title.set_alpha(self.final_text_alpha)
         self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 150)))
 
-        sub = self.font_mid.render(f"All {len(LEVELS)} bosses have been defeated.", True, (225, 225, 235))
+        sub = self.font_mid.render(self.t("final_sub", n=len(LEVELS)), True, (225, 225, 235))
         sub.set_alpha(self.final_text_alpha)
         self.screen.blit(sub, sub.get_rect(center=(SCREEN_WIDTH // 2, 210)))
 
         pygame.draw.line(self.screen, (120, 120, 150),
                          (SCREEN_WIDTH // 2 - 200, 240), (SCREEN_WIDTH // 2 + 200, 240), 2)
 
-        sc = self.font_small.render(f"Final Score: {self.score}", True, (255, 230, 140))
+        sc = self.font_small.render(self.t("final_score", n=self.score), True, (255, 230, 140))
         sc.set_alpha(self.final_text_alpha)
         self.screen.blit(sc, sc.get_rect(center=(SCREEN_WIDTH // 2, 268)))
 
-        thanks = self.font_small.render("Thanks for playing!", True, (190, 190, 205))
+        thanks = self.font_small.render(self.t("thanks"), True, (190, 190, 205))
         thanks.set_alpha(self.final_text_alpha)
         self.screen.blit(thanks, thanks.get_rect(center=(SCREEN_WIDTH // 2, 300)))
 
@@ -1445,29 +1991,29 @@ class Match3Game:
         bs = pygame.Surface((self.close_btn_rect.w, self.close_btn_rect.h), pygame.SRCALPHA)
         pygame.draw.rect(bs, (*btn_color, self.final_btn_alpha), bs.get_rect(), border_radius=14)
         pygame.draw.rect(bs, (255, 255, 255, self.final_btn_alpha), bs.get_rect(), 3, border_radius=14)
-        cb = self.font_mid.render("CLOSE GAME", True, (255, 255, 255))
+        cb = self.font_mid.render(self.t("close_game"), True, (255, 255, 255))
         cb.set_alpha(self.final_btn_alpha)
         bs.blit(cb, cb.get_rect(center=(self.close_btn_rect.w // 2, self.close_btn_rect.h // 2)))
         self.screen.blit(bs, self.close_btn_rect)
 
     def _draw_main_menu(self):
         self.screen.fill(COLOR_MENU_BG)
-        title = self.font_big.render("GAME MENU", True, (255, 255, 255))
+        title = self.font_big.render(self.t("menu_title"), True, (255, 255, 255))
         self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 120)))
         self.menu_buttons = []
         y = 220
-        for action, text in [("continue", "CONTINUE"), ("levels", "SELECT LEVEL"), ("quit", "QUIT")]:
+        for action, key in [("continue", "menu_continue"), ("levels", "menu_levels"), ("quit", "menu_quit")]:
             rect = pygame.Rect(SCREEN_WIDTH // 2 - 160, y, 320, 60)
             pygame.draw.rect(self.screen, COLOR_BTN_HOVER if self.menu_hover == action else COLOR_BTN, rect, border_radius=12)
             pygame.draw.rect(self.screen, (255, 255, 255), rect, 2, border_radius=12)
-            t = self.font_mid.render(text, True, (255, 255, 255))
+            t = self.font_mid.render(self.t(key), True, (255, 255, 255))
             self.screen.blit(t, t.get_rect(center=rect.center))
             self.menu_buttons.append((rect, action))
             y += 90
 
     def _draw_level_select(self):
         self.screen.fill(COLOR_MENU_BG)
-        title = self.font_big.render("SELECT LEVEL", True, (255, 255, 255))
+        title = self.font_big.render(self.t("level_select_title"), True, (255, 255, 255))
         self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 60)))
         cols = 5
         cw, ch, gx, gy = 120, 80, 30, 25
@@ -1489,7 +2035,7 @@ class Match3Game:
         self.back_rect = pygame.Rect(SCREEN_WIDTH // 2 - 120, SCREEN_HEIGHT - 90, 240, 50)
         pygame.draw.rect(self.screen, COLOR_BTN_HOVER if self.menu_hover == "back" else COLOR_BTN, self.back_rect, border_radius=10)
         pygame.draw.rect(self.screen, (255, 255, 255), self.back_rect, 2, border_radius=10)
-        t = self.font_small.render("BACK", True, (255, 255, 255))
+        t = self.font_small.render(self.t("back"), True, (255, 255, 255))
         self.screen.blit(t, t.get_rect(center=self.back_rect.center))
 
     def _menu_hit_test(self, mx, my):
@@ -1513,11 +2059,17 @@ class Match3Game:
         while running:
             dt = self.clock.tick(60) / 1000.0
             mx, my = pygame.mouse.get_pos()
+            self.mouse_pos = (mx, my)
             if self.menu_state == "PLAY":
                 self.btn_hover = self.btn_rect.collidepoint(mx, my)
                 self.revive_hover = self.revive_btn_rect.collidepoint(mx, my)
                 self.next_btn_hover = self.next_btn_rect.collidepoint(mx, my) if (self.win and self.win_overlay_finished) else False
                 self.close_btn_hover = self.close_btn_rect.collidepoint(mx, my) if self.all_cleared else False
+                self.item_hover = None
+                for i, r in enumerate(self.item_rects):
+                    if r.collidepoint(mx, my):
+                        self.item_hover = i
+                        break
             else:
                 self._menu_hit_test(mx, my)
             for event in pygame.event.get():
@@ -1525,7 +2077,10 @@ class Match3Game:
                     running = False
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
-                        if self.menu_state == "PLAY":
+                        # 道具瞄准中：Esc 先取消瞄准，不退出
+                        if self.menu_state == "PLAY" and self.item_mode is not None:
+                            self.item_mode = None
+                        elif self.menu_state == "PLAY":
                             self.menu_state = "MENU"
                         elif self.menu_state == "MENU":
                             self.menu_state = "PLAY"
@@ -1534,6 +2089,11 @@ class Match3Game:
                     elif event.key == pygame.K_r:
                         if self.menu_state == "PLAY" and not self.win and not self.all_cleared:
                             self.handle_r_press()
+                    elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+                        if self.menu_state == "PLAY" and self.state == "IDLE":
+                            idx = event.key - pygame.K_1
+                            if 0 <= idx < len(ITEM_DEFS):
+                                self.select_item(ITEM_DEFS[idx]["id"])
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     self.handle_click(event.pos[0], event.pos[1])
             self.update_state(dt)
