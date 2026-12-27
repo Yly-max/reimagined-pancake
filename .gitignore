@@ -1,0 +1,41 @@
+# 虚拟环境
+venv/
+.venv/
+env/
+ENV/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 打包文件
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# 日志和临时文件
+*.log
+*.tmp
+*.bak
+
+# 本地配置和密钥
+.env
+config.ini
+secrets.json
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 游戏运行产生的文件
+saves/
+save_data.json
